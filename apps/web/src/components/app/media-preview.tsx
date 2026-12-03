@@ -57,7 +57,7 @@ export function MediaPreview({
       <button
         type="button"
         aria-label={label}
-        className="block w-full cursor-zoom-in rounded-lg"
+        className="block size-full cursor-zoom-in rounded-lg"
         onClick={(event) => {
           setDialog(event.currentTarget.closest("dialog"))
           setOpen(true)

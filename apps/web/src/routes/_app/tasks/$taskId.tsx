@@ -17,8 +17,9 @@ import { MediaPreview } from "@/components/app/media-preview"
 import { LocalTime } from "@/components/app/local-time"
 import { taskLayoutId } from "@/components/app/task-layout"
 import { isOpen, TaskState } from "@/components/app/task-state"
+import { FitFrame } from "@/components/ui/fit-frame"
+import { FullScreenView } from "@/components/ui/full-screen-view"
 import { GenerationOverlay } from "@/components/ui/generation-overlay"
-import { Modal } from "@/components/ui/modal"
 import { modelName, runs, usd } from "@/lib/format"
 import { taskDetail } from "@/server/admin.functions"
 
@@ -29,31 +30,42 @@ export const Route = createFileRoute("/_app/tasks/$taskId")({
     return detail
   },
   head: () => ({ meta: [{ title: "Generation" }] }),
-  component: TaskModal,
+  component: TaskView,
 })
 
-/** A waiting tile takes the shape its output will have. */
-const PENDING_SHAPE = { image: "aspect-square", video: "aspect-video", audio: "h-24" }
+/** Width over height of a tile whose output is still to come, or came without its size. */
+const RATIO = { image: 1, video: 16 / 9, audio: 4 }
+
+/** Enough columns that every tile stays on screen. */
+const columnsOf = (tiles: number) =>
+  tiles === 1
+    ? ""
+    : tiles <= 4
+      ? "sm:grid-cols-2"
+      : tiles <= 9
+        ? "sm:grid-cols-2 lg:grid-cols-3"
+        : "sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6"
 
 /** The task over the list it was opened from, so closing it lands where the reader was. */
-function TaskModal() {
+function TaskView() {
   const { task } = Route.useLoaderData()
   const navigate = Route.useNavigate()
   return (
-    <Modal
+    <FullScreenView
       key={task.id}
       layoutId={taskLayoutId(task.id)}
       title="Generation"
       meta={<TaskState state={task.state} />}
+      aside={<TaskFacts />}
       onClosed={() => void navigate({ to: "/tasks", search: true })}
     >
-      <TaskDetail />
-    </Modal>
+      <TaskOutputs />
+    </FullScreenView>
   )
 }
 
-function TaskDetail() {
-  const { task, price, clientName, sources } = Route.useLoaderData()
+function TaskOutputs() {
+  const { task } = Route.useLoaderData()
   const router = useRouter()
   const [refreshing, setRefreshing] = useState(false)
   const refresh = async () => {
@@ -61,7 +73,6 @@ function TaskDetail() {
     await router.invalidate().finally(() => setRefreshing(false))
   }
   const open = isOpen(task.state)
-  const model = modelOf(task.model)
   // One tile per run still with the provider. A task not yet sent counts every run.
   const waiting = !open ? 0 : task.pendingRuns || (task.outputs.length ? 0 : task.runs)
   const tiles = task.outputs.length + waiting
@@ -69,189 +80,190 @@ function TaskDetail() {
   const gallery = task.outputs
     .filter((output) => !output.mime.startsWith("video/") && !output.mime.startsWith("audio/"))
     .map((output) => ({ url: output.url, mime: output.mime, alt: task.prompt }))
+
+  return (
+    <div className="flex flex-col gap-6 lg:h-full">
+      {task.failure && (
+        <Alert variant="destructive">
+          <CircleAlertIcon />
+          <AlertDescription>{task.failure}</AlertDescription>
+        </Alert>
+      )}
+
+      {tiles === 0 ? (
+        !task.failure && <p className="text-sm text-muted-foreground">Nothing was delivered.</p>
+      ) : (
+        <div className={`grid gap-6 lg:min-h-0 lg:flex-1 lg:auto-rows-fr ${columnsOf(tiles)}`}>
+          {/* Keyed by position, so a slot that was waiting keeps its overlay and reveals what arrives. */}
+          {Array.from({ length: tiles }, (_, index) => task.outputs[index]).map((output, index) => {
+            const downloadLabel = tiles > 1 ? `Download output ${index + 1}` : "Download"
+            const ratio =
+              output?.width && output.height ? output.width / output.height : RATIO[task.modality]
+            return (
+              <FitFrame
+                key={index}
+                ratio={ratio}
+                caption={
+                  output && (
+                    <>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {output.width && output.height ? `${output.width}×${output.height}` : null}
+                        {output.durationMs ? ` ${(output.durationMs / 1000).toFixed(1)}s` : null}
+                      </span>
+                      <CopyButton
+                        text={output.url}
+                        label={tiles > 1 ? `Copy link to output ${index + 1}` : "Copy link"}
+                      />
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={downloadLabel}
+                        render={<a href={output.url} download aria-label={downloadLabel} />}
+                        nativeButton={false}
+                      >
+                        <DownloadIcon />
+                      </Button>
+                    </>
+                  )
+                }
+              >
+                <GenerationOverlay
+                  id={`${task.id}-${index}`}
+                  pending={!output}
+                  mediaSrc={output?.url}
+                  prompt={task.prompt}
+                >
+                  {!output ? null : output.mime.startsWith("video/") ? (
+                    <video src={output.url} controls className="size-full rounded-lg bg-muted">
+                      <track kind="captions" />
+                    </video>
+                  ) : output.mime.startsWith("audio/") ? (
+                    <div className="flex size-full items-center">
+                      <audio src={output.url} controls className="w-full">
+                        <track kind="captions" />
+                      </audio>
+                    </div>
+                  ) : (
+                    <MediaPreview
+                      media={gallery}
+                      index={gallery.findIndex((item) => item.url === output.url)}
+                    >
+                      <img
+                        src={output.url}
+                        alt={task.prompt}
+                        className="size-full rounded-lg object-contain"
+                      />
+                    </MediaPreview>
+                  )}
+                </GenerationOverlay>
+              </FitFrame>
+            )
+          })}
+        </div>
+      )}
+
+      {open && (
+        <div className="flex items-center justify-center gap-3">
+          <span className="text-sm text-muted-foreground">
+            {waiting ? `${runs(waiting)} still with the provider.` : "Saving the files."}
+          </span>
+          <Button variant="secondary" size="sm" disabled={refreshing} onClick={refresh}>
+            {refreshing ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <RefreshCwIcon data-icon="inline-start" />
+            )}
+            Refresh
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function TaskFacts() {
+  const { task, price, clientName, sources } = Route.useLoaderData()
+  const model = modelOf(task.model)
   const labels = new Map<string, string>(
     model ? controlsOf(model.params).map((c) => [c.key, c.label]) : []
   )
-
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-      <div className="min-w-0 flex-1 p-6 lg:overflow-y-auto">
-        <div className="flex w-full max-w-3xl flex-col gap-8">
-          {task.failure && (
-            <Alert variant="destructive">
-              <CircleAlertIcon />
-              <AlertDescription>{task.failure}</AlertDescription>
-            </Alert>
-          )}
+    <>
+      <section className="flex flex-col gap-2">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-medium">Prompt</h2>
+          <CopyButton text={task.prompt} label="Copy prompt" />
+        </div>
+        <p className="text-sm whitespace-pre-wrap">{task.prompt}</p>
+      </section>
 
-          {tiles === 0 ? (
-            !task.failure && <p className="text-sm text-muted-foreground">Nothing was delivered.</p>
-          ) : (
-            <div className={tiles > 1 ? "grid gap-6 sm:grid-cols-2" : "flex flex-col"}>
-              {/* Keyed by position, so a slot that was waiting keeps its overlay and reveals what arrives. */}
-              {Array.from({ length: tiles }, (_, index) => task.outputs[index]).map(
-                (output, index) => {
-                  const downloadLabel = tiles > 1 ? `Download output ${index + 1}` : "Download"
-                  return (
-                    <figure key={index} className="flex flex-col gap-2">
-                      <div
-                        className={output ? undefined : PENDING_SHAPE[model?.modality ?? "image"]}
-                      >
-                        <GenerationOverlay
-                          id={`${task.id}-${index}`}
-                          pending={!output}
-                          mediaSrc={output?.url}
-                          prompt={task.prompt}
-                        >
-                          {!output ? null : output.mime.startsWith("video/") ? (
-                            <video src={output.url} controls className="w-full rounded-lg bg-muted">
-                              <track kind="captions" />
-                            </video>
-                          ) : output.mime.startsWith("audio/") ? (
-                            <audio src={output.url} controls className="w-full">
-                              <track kind="captions" />
-                            </audio>
-                          ) : (
-                            <MediaPreview
-                              media={gallery}
-                              index={gallery.findIndex((item) => item.url === output.url)}
-                            >
-                              <img
-                                src={output.url}
-                                alt={task.prompt}
-                                className="w-full rounded-lg"
-                              />
-                            </MediaPreview>
-                          )}
-                        </GenerationOverlay>
-                      </div>
-                      {output && (
-                        <figcaption className="flex items-center gap-1">
-                          <span className="mr-auto text-xs text-muted-foreground tabular-nums">
-                            {output.width && output.height
-                              ? `${output.width}×${output.height}`
-                              : null}
-                            {output.durationMs
-                              ? ` ${(output.durationMs / 1000).toFixed(1)}s`
-                              : null}
-                          </span>
-                          <CopyButton
-                            text={output.url}
-                            label={tiles > 1 ? `Copy link to output ${index + 1}` : "Copy link"}
-                          />
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={downloadLabel}
-                            render={<a href={output.url} download aria-label={downloadLabel} />}
-                            nativeButton={false}
-                          >
-                            <DownloadIcon />
-                          </Button>
-                        </figcaption>
-                      )}
-                    </figure>
-                  )
-                }
-              )}
-            </div>
-          )}
-
-          {open && (
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-muted-foreground">
-                {waiting ? `${runs(waiting)} still with the provider.` : "Saving the files."}
-              </span>
-              <Button variant="secondary" size="sm" disabled={refreshing} onClick={refresh}>
-                {refreshing ? (
-                  <Spinner data-icon="inline-start" />
-                ) : (
-                  <RefreshCwIcon data-icon="inline-start" />
+      {task.references.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm font-medium">References</h2>
+          <ul className="flex flex-wrap gap-4">
+            {task.references.map((reference, index) => (
+              <li key={`${index}-${reference.url}`} className="flex w-32 flex-col gap-1.5">
+                <ReferenceMedia url={reference.url} mime={reference.mime} />
+                <span className="text-xs text-muted-foreground">
+                  {ROLES[reference.role] ?? reference.role}
+                </span>
+                {sources[reference.url] && (
+                  <Link
+                    to="/tasks/$taskId"
+                    params={{ taskId: sources[reference.url]! }}
+                    search
+                    className="text-xs text-primary hover:underline"
+                  >
+                    From a generation
+                  </Link>
                 )}
-                Refresh
-              </Button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <aside className="flex shrink-0 flex-col gap-8 bg-sidebar p-6 lg:w-96 lg:overflow-y-auto">
-        <section className="flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-medium">Prompt</h2>
-            <CopyButton text={task.prompt} label="Copy prompt" />
-          </div>
-          <p className="text-sm whitespace-pre-wrap">{task.prompt}</p>
-        </section>
-
-        {task.references.length > 0 && (
-          <section className="flex flex-col gap-3">
-            <h2 className="text-sm font-medium">References</h2>
-            <ul className="flex flex-wrap gap-4">
-              {task.references.map((reference, index) => (
-                <li key={`${index}-${reference.url}`} className="flex w-32 flex-col gap-1.5">
-                  <ReferenceMedia url={reference.url} mime={reference.mime} />
-                  <span className="text-xs text-muted-foreground">
-                    {ROLES[reference.role] ?? reference.role}
-                  </span>
-                  {sources[reference.url] && (
-                    <Link
-                      to="/tasks/$taskId"
-                      params={{ taskId: sources[reference.url]! }}
-                      search
-                      className="text-xs text-primary hover:underline"
-                    >
-                      From a generation
-                    </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        <Facts>
-          <Row label="Model">{modelName(task.model)}</Row>
-          {task.runs > 1 && <Row label="Runs">{task.runs}</Row>}
-          <Row label="Client">{clientName ?? "—"}</Row>
-          <Row label="Created">
-            <LocalTime iso={task.createdAt} />
-          </Row>
-          <Row label="Finished">{task.finishedAt ? <LocalTime iso={task.finishedAt} /> : "—"}</Row>
-        </Facts>
-
-        {Object.keys(task.params).length > 0 && (
-          <Facts title="Settings">
-            {Object.entries(task.params).map(([key, value]) => (
-              <Row key={key} label={labels.get(key) ?? key}>
-                {String(value)}
-              </Row>
+              </li>
             ))}
-          </Facts>
-        )}
+          </ul>
+        </section>
+      )}
 
-        <Facts title="Cost">
-          <Row label="Quoted">{usd(task.quoteUsd)}</Row>
-          <Row label="Delivered">{usd(task.costUsd)}</Row>
-          {task.tokens ? <Row label="Tokens">{task.tokens}</Row> : null}
-          {task.possiblyBilledRuns ? (
-            <Row label="Possibly billed">
-              <span className="text-warning">{runs(task.possiblyBilledRuns)}</span>
+      <Facts>
+        <Row label="Model">{modelName(task.model)}</Row>
+        {task.runs > 1 && <Row label="Runs">{task.runs}</Row>}
+        <Row label="Client">{clientName ?? "—"}</Row>
+        <Row label="Created">
+          <LocalTime iso={task.createdAt} />
+        </Row>
+        <Row label="Finished">{task.finishedAt ? <LocalTime iso={task.finishedAt} /> : "—"}</Row>
+      </Facts>
+
+      {Object.keys(task.params).length > 0 && (
+        <Facts title="Settings">
+          {Object.entries(task.params).map(([key, value]) => (
+            <Row key={key} label={labels.get(key) ?? key}>
+              {String(value)}
             </Row>
-          ) : null}
-          {price && (
-            <Row label="List price">
-              {price.amount} {price.currency} per {price.per}
-            </Row>
-          )}
+          ))}
         </Facts>
+      )}
 
-        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-          <span className="min-w-0 truncate font-mono">{task.id}</span>
-          <CopyButton text={task.id} label="Copy task id" />
-        </div>
-      </aside>
-    </div>
+      <Facts title="Cost">
+        <Row label="Quoted">{usd(task.quoteUsd)}</Row>
+        <Row label="Delivered">{usd(task.costUsd)}</Row>
+        {task.tokens ? <Row label="Tokens">{task.tokens}</Row> : null}
+        {task.possiblyBilledRuns ? (
+          <Row label="Possibly billed">
+            <span className="text-warning">{runs(task.possiblyBilledRuns)}</span>
+          </Row>
+        ) : null}
+        {price && (
+          <Row label="List price">
+            {price.amount} {price.currency} per {price.per}
+          </Row>
+        )}
+      </Facts>
+
+      <div className="flex items-center gap-1 text-xs text-muted-foreground">
+        <span className="min-w-0 truncate font-mono">{task.id}</span>
+        <CopyButton text={task.id} label="Copy task id" />
+      </div>
+    </>
   )
 }
 
