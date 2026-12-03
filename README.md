@@ -1,6 +1,6 @@
 # Obscura
 
-Obscura is a remote MCP server on Cloudflare, served at `https://obscura.sweetretry.dev`, that lets Claude Code generate images, video and audio through ByteDance Ark and Tu-zi, with a task log and a cost audit. Built on [void-starter](https://github.com/SweetRetry/void-starter); the model catalog comes from olio-void's `packages/model-providers`, without chat models or credits.
+Obscura is a remote MCP server on Cloudflare, served at `https://obsura.sweetretry.dev`, that lets Claude Code generate images, video and audio through ByteDance Ark and Tu-zi, with a task log and a cost audit. Built on [void-starter](https://github.com/SweetRetry/void-starter); the model catalog comes from olio-void's `packages/model-providers`, without chat models or credits.
 
 ## What it does
 
@@ -15,7 +15,7 @@ Obscura is a remote MCP server on Cloudflare, served at `https://obscura.sweetre
 ## Use it from Claude Code
 
 ```sh
-claude mcp add --transport http --scope user obscura https://obscura.sweetretry.dev/mcp
+claude mcp add --transport http --scope user obscura https://obsura.sweetretry.dev/mcp
 ```
 
 Then `/mcp` in Claude Code, pick `obscura`, authenticate, continue with Google and allow.
@@ -37,7 +37,7 @@ pnpm --filter web exec void secret sync <file with the server values>
 pnpm run deploy
 ```
 
-The Google client needs `https://obscura.sweetretry.dev/api/auth/callback/google` and `http://localhost:5173/api/auth/callback/google` as authorized redirect URIs. See [docs/deployment.md](docs/deployment.md).
+The Google client needs `https://obsura.sweetretry.dev/api/auth/callback/google` and `http://localhost:5173/api/auth/callback/google` as authorized redirect URIs. See [docs/deployment.md](docs/deployment.md).
 
 ## Brand
 

@@ -30,7 +30,7 @@ CLOUDFLARE_WORKERS_SUBDOMAIN=<your-subdomain> pnpm run deploy
 
 ## Domain
 
-The app is served only at `https://obscura.sweetretry.dev`, a Workers custom domain on the `sweetretry.dev` zone (`routes` in `apps/web/void.config.ts`). Cloudflare creates its DNS record and certificate. The `workers.dev` route is off, because `BETTER_AUTH_URL` is the OAuth issuer and the MCP resource, so the app must have one origin. The Worker keeps the name `void-media-mcp` so its D1 database and R2 bucket in `void.lock.json` stay bound.
+The app is served only at `https://obsura.sweetretry.dev`, a Workers custom domain on the `sweetretry.dev` zone (`routes` in `apps/web/void.config.ts`). Cloudflare creates its DNS record and certificate. The `workers.dev` route is off, because `BETTER_AUTH_URL` is the OAuth issuer and the MCP resource, so the app must have one origin. The Worker keeps the name `void-media-mcp` so its D1 database and R2 bucket in `void.lock.json` stay bound.
 
 ## Secrets and env
 
@@ -39,7 +39,7 @@ The app is served only at `https://obscura.sweetretry.dev`, a Workers custom dom
 | Name                                       | Production value                                         |
 | :----------------------------------------- | :------------------------------------------------------- |
 | `BETTER_AUTH_SECRET`                       | 32 random characters or more                             |
-| `BETTER_AUTH_URL`                          | `https://obscura.sweetretry.dev`                         |
+| `BETTER_AUTH_URL`                          | `https://obsura.sweetretry.dev`                          |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The Google OAuth client below                            |
 | `ADMIN_EMAILS`                             | The Google addresses allowed to sign in, comma-separated |
 | `ARK_API_KEY`, `TUZI_API_KEY`              | Provider keys                                            |
@@ -48,8 +48,8 @@ The app is served only at `https://obscura.sweetretry.dev`, a Workers custom dom
 
 Google Cloud Console › APIs & Services. Configure the OAuth consent screen (External, scopes `openid`, `email`, `profile`), then create an OAuth client ID of type Web application with:
 
-- Authorized JavaScript origins: `https://obscura.sweetretry.dev`, `http://localhost:5173`.
-- Authorized redirect URIs: `https://obscura.sweetretry.dev/api/auth/callback/google`, `http://localhost:5173/api/auth/callback/google`.
+- Authorized JavaScript origins: `https://obsura.sweetretry.dev`, `http://localhost:5173`.
+- Authorized redirect URIs: `https://obsura.sweetretry.dev/api/auth/callback/google`, `http://localhost:5173/api/auth/callback/google`.
 
 While the consent screen is in Testing, add every admin address as a test user. Better Auth refuses any other address before it writes a user row or a session (`databaseHooks` in `apps/web/src/server/auth/auth.server.ts`).
 
