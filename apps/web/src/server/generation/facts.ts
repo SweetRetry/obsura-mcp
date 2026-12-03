@@ -1,9 +1,3 @@
-/*
- * The facts read from a stored file an image's size from its header, a video's
- * size and duration from its MP4 boxes. They come from the bytes, never from the request, since a
- * provider can return something other than what was asked.
- */
-
 export type Facts = { width?: number; height?: number; durationMs?: number }
 
 const u16 = (b: Uint8Array, at: number) => (b[at]! << 8) | b[at + 1]!
@@ -25,7 +19,6 @@ function jpeg(b: Uint8Array): Facts | null {
   while (at + 9 < b.length) {
     if (b[at] !== 0xff) return null
     const marker = b[at + 1]!
-    // Start-of-frame markers carry the size; DHT, JPG and DAC share the range but do not.
     if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker))
       return { height: u16(b, at + 5), width: u16(b, at + 7) }
     at += 2 + u16(b, at + 2)
@@ -45,7 +38,6 @@ function webp(b: Uint8Array): Facts | null {
   return null
 }
 
-/** Where each box of `type` starts, with its size, found by its four-letter name. */
 function* boxes(b: Uint8Array, type: string) {
   const [c0, c1, c2, c3] = [...type].map((char) => char.charCodeAt(0))
   for (let at = 4; at + 4 <= b.length; at++)
@@ -65,7 +57,6 @@ function mp4(b: Uint8Array): Facts | null {
     if (scale) facts.durationMs = Math.round((duration / scale) * 1000)
     break
   }
-  // The first track with a picture: tkhd ends with its width and height in 16.16 fixed point.
   for (const [at, size] of boxes(b, "tkhd")) {
     const width = u32(b, at + size - 8) >>> 16
     const height = u32(b, at + size - 4) >>> 16
@@ -74,12 +65,10 @@ function mp4(b: Uint8Array): Facts | null {
   return facts
 }
 
-/** What the bytes say about themselves; an unknown format has no facts. */
 export function factsOf(bytes: Uint8Array): Facts {
   return png(bytes) ?? jpeg(bytes) ?? webp(bytes) ?? mp4(bytes) ?? {}
 }
 
-/** The format the bytes are in, read from their signature, for a provider that does not name it. */
 export function mimeOf(bytes: Uint8Array, fallback: string) {
   if (png(bytes)) return "image/png"
   if (bytes[0] === 0xff && bytes[1] === 0xd8) return "image/jpeg"

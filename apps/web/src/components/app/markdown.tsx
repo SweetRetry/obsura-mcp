@@ -10,9 +10,21 @@ import ReactMarkdown, { type Components } from "react-markdown"
 import remarkGfm from "remark-gfm"
 
 const COMPONENTS: Components = {
-  h1: ({ children }) => <h1 className="text-xl font-semibold text-balance">{children}</h1>,
+  h1: ({ children }) => (
+    <h1 className="text-xl font-semibold tracking-tight text-balance">{children}</h1>
+  ),
   h2: ({ children }) => <h2 className="mt-4 text-base font-semibold">{children}</h2>,
-  ul: ({ children }) => <ul className="flex list-disc flex-col gap-2 pl-4">{children}</ul>,
+  h3: ({ children }) => <h3 className="mt-2 text-sm font-medium text-foreground">{children}</h3>,
+  p: ({ children }) => <p className="text-sm leading-relaxed text-muted-foreground">{children}</p>,
+  ul: ({ children }) => (
+    <ul className="flex list-disc flex-col gap-2 pl-5 text-sm text-muted-foreground">{children}</ul>
+  ),
+  ol: ({ children }) => (
+    <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm text-muted-foreground">
+      {children}
+    </ol>
+  ),
+  strong: ({ children }) => <strong className="font-medium text-foreground">{children}</strong>,
   a: ({ href, children }) => (
     <a
       href={href}
@@ -24,14 +36,20 @@ const COMPONENTS: Components = {
     </a>
   ),
   code: ({ children }) => (
-    <code className="inline-block rounded-sm bg-muted px-1 font-mono text-xs leading-5">
+    <code className="inline-block rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-foreground">
       {children}
     </code>
   ),
   pre: ({ children }) => (
-    <pre className="rounded-lg bg-muted p-4 leading-6 whitespace-pre-wrap">{children}</pre>
+    <pre className="overflow-x-auto rounded-lg border border-border/70 bg-sidebar p-4 font-mono text-xs leading-6 whitespace-pre-wrap text-foreground">
+      {children}
+    </pre>
   ),
-  table: ({ children }) => <Table>{children}</Table>,
+  table: ({ children }) => (
+    <div className="overflow-hidden rounded-lg border border-border/70">
+      <Table>{children}</Table>
+    </div>
+  ),
   thead: ({ children }) => <TableHeader>{children}</TableHeader>,
   tbody: ({ children }) => <TableBody>{children}</TableBody>,
   tr: ({ children }) => <TableRow>{children}</TableRow>,
@@ -39,10 +57,9 @@ const COMPONENTS: Components = {
   td: ({ children }) => <TableCell className="whitespace-normal">{children}</TableCell>,
 }
 
-/** Markdown as a reading column, in the interface's own type and tables. */
 export function Markdown({ text }: { text: string }) {
   return (
-    <article className="flex max-w-3xl flex-col gap-4 text-sm leading-6">
+    <article className="flex flex-col gap-4 text-sm leading-6">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={COMPONENTS}>
         {text}
       </ReactMarkdown>

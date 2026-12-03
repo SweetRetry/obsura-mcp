@@ -31,7 +31,6 @@ function main() {
   const allFindings = []
 
   for (const file of files) {
-    // git ls-files --cached still lists files deleted from the work tree; scan only what exists.
     if (!existsSync(join(repositoryRoot, file))) {
       continue
     }

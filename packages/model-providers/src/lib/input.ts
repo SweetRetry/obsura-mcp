@@ -1,25 +1,20 @@
 import { type Capability, hasCapability, type MediaModality, type MediaModel } from "./model"
 import { defaultsOf, type ParamKey, type Params } from "./params"
 
-/** `reference` guides any number of images; frame roles pin a video's ends; `mask` marks what an edit may change. */
 export type ReferenceRole = "reference" | "first-frame" | "last-frame" | "mask"
 
-/** Media a request carries. The provider must be able to fetch the URL, so the server signs it first. */
 export type Reference = { role: ReferenceRole; url: string; mime: string }
 
 const MEDIA = new Set<string>(["image", "video", "audio"] satisfies MediaModality[])
 
-/** `image/png` is an image. `resolveInput` refuses any other kind, so past it every reference has one. */
 export const mediaOf = (reference: Reference) => reference.mime.split("/")[0] as MediaModality
 
-/** A generation request in the product's vocabulary, shared by every model. */
 export type GenerationInput = {
   prompt: string
   references?: readonly Reference[]
   params?: Partial<Params>
 }
 
-/** Input checked against one model: every control it has is set, and nothing it lacks is. */
 export type ResolvedInput = {
   prompt: string
   references: readonly Reference[]
@@ -30,7 +25,6 @@ export type Issue = { path: string; message: string }
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; issues: Issue[] }
 
-/** Capabilities that let a model take a reference in this role. One image guide is an edit or a layer source; more than one needs multi-reference. */
 function capabilitiesFor(model: MediaModel, reference: Reference, guides: number): Capability[] {
   if (reference.role === "mask") return ["mask-edit"]
   if (reference.role === "first-frame") return ["first-frame"]
@@ -60,11 +54,9 @@ function checkParam(model: MediaModel, key: ParamKey, value: unknown): string | 
   return typeof value === "boolean" ? null : "must be true or false"
 }
 
-/** Checks input against one model and fills the defaults. Runs before any adapter, so adapters trust what they read. */
 export function resolveInput(model: MediaModel, input: GenerationInput): Checked<ResolvedInput> {
   const issues: Issue[] = []
   const prompt = input.prompt.trim()
-  // A decomposition without a prompt splits out every main element.
   if (!prompt && model.mode !== "layers") issues.push({ path: "prompt", message: "is empty" })
 
   const given = input.params ?? {}

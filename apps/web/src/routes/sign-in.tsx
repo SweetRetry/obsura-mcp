@@ -1,13 +1,7 @@
 import { createFileRoute, useHydrated } from "@tanstack/react-router"
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
 import { Button } from "@workspace/ui/components/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@workspace/ui/components/card"
+import { Card, CardContent } from "@workspace/ui/components/card"
 import { Spinner } from "@workspace/ui/components/spinner"
 import { CircleAlertIcon } from "lucide-react"
 import { useState } from "react"
@@ -15,28 +9,22 @@ import { z } from "zod"
 
 import { authClient } from "@/lib/auth-client"
 
-/**
- * The admin's sign-in, through Google. An MCP client's authorization sends the browser here with a
- * signed `oauth_query`; the client plugin carries it into the Google round trip, and after the
- * callback the OAuth plugin continues to consent on its own. A refused address comes back with
- * `?error=`.
- */
 export const Route = createFileRoute("/sign-in")({
   validateSearch: z.object({ error: z.string().optional() }),
-  head: () => ({ meta: [{ title: "Sign in to Obscura" }] }),
+  head: () => ({ meta: [{ title: "Sign in" }] }),
   component: SignIn,
 })
 
 function SignIn() {
   const { error: refused } = Route.useSearch()
   const [error, setError] = useState<string | null>(
-    refused ? "This Google account can't sign in here." : null
+    refused ? "This Google account is not authorized." : null
   )
   const [pending, setPending] = useState(false)
-  // Until React has hydrated, a click would do nothing; the button waits for it.
   const ready = useHydrated()
 
   async function signIn() {
+    if (!ready || pending) return
     setPending(true)
     setError(null)
     const result = await authClient.signIn.social({
@@ -51,26 +39,22 @@ function SignIn() {
   }
 
   return (
-    <main className="flex min-h-svh items-center justify-center p-4">
+    <main className="flex min-h-svh items-center justify-center bg-sidebar p-6">
       <Card className="w-full max-w-sm">
-        <CardHeader>
-          {/* The hand-painted lockup, on its own dark plate. */}
-          <img
-            src="/logo.webp"
-            alt="Obscura"
-            className="mb-4 h-14 w-auto justify-self-start rounded-lg"
-          />
-          <CardTitle>Sign in</CardTitle>
-          <CardDescription>Only the admin's Google account can sign in.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+        <CardContent className="flex flex-col gap-6 p-6">
+          <div className="flex flex-col items-center gap-3 pt-2 text-center">
+            <img src="/logo.webp" alt="Obscura" className="h-12 w-auto mix-blend-lighten" />
+            <p className="text-xs text-muted-foreground">Admin console</p>
+          </div>
+
           {error && (
             <Alert variant="destructive">
               <CircleAlertIcon />
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
-          <Button onClick={signIn} disabled={!ready || pending}>
+
+          <Button size="lg" className="w-full" onClick={signIn} disabled={pending}>
             {pending && <Spinner data-icon="inline-start" />}
             Continue with Google
           </Button>

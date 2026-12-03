@@ -3,10 +3,6 @@ import { storage } from "void/storage"
 
 import { outputIdOf, outputKey } from "@/server/generation/runs.server"
 
-/**
- * A generated file. The 128-bit random id is the capability: anyone with the link can fetch it, so
- * providers can take it as a reference and Claude Code can download it without a token.
- */
 export const Route = createFileRoute("/f/$file")({
   server: {
     handlers: {

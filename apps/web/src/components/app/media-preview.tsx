@@ -30,14 +30,6 @@ function slideOf({ url, mime, alt }: PreviewMedia): Slide {
   return { src: url, alt }
 }
 
-/**
- * Wraps a thumbnail so a click opens the image, video or audio over the page instead of in a new
- * tab. The viewer opens on `media[index]` and steps through the rest with the arrows, the arrow
- * keys or a swipe. Images zoom with the wheel, a pinch, a double click or the toolbar; video and
- * audio start playing with the browser's own controls. Escape, the close button or a click on the
- * backdrop closes it. Inside a modal dialog the viewer renders in that dialog, whose top layer would
- * otherwise cover it.
- */
 export function MediaPreview({
   media,
   index = 0,
@@ -70,7 +62,7 @@ export function MediaPreview({
         close={() => setOpen(false)}
         slides={media.map(slideOf)}
         index={index}
-        portal={{ root: dialog }}
+        portal={dialog ? { root: dialog } : undefined}
         plugins={[Video, Zoom]}
         zoom={{ scrollToZoom: true, maxZoomPixelRatio: 3 }}
         carousel={{ finite: true }}

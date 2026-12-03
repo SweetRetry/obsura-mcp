@@ -1,4 +1,3 @@
-# Keep the workflow's actions on current majors. npm dependencies are updated by hand.
 version: 2
 updates:
   - package-ecosystem: github-actions

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test"
 
 import { outputTokens } from "../src/lib/gpt-image.ts"
 
-/** Literal values from OpenAI's calculator. 2.5 at low, 1024x1024, is 196 tokens, as Tu-zi reported. */
 describe("GPT Image output tokens", () => {
   it("counts 2.5 tokens by size and quality, without a factor", () => {
     expect(outputTokens("gpt-image-2.5", "1:1", "low")).toBe(196)

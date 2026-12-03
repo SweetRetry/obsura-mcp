@@ -4,7 +4,6 @@ import { apiModelOf } from "../lib/model"
 import type { Outcome } from "../lib/result"
 import { type Adapter, json, unreadable } from "./api"
 
-/** Tu-zi's envelope: `code`, `message`, `data`. On submit, `data` is the task id. */
 const submitted = z.object({
   code: z.string(),
   message: z.string().optional(),
@@ -22,10 +21,6 @@ const task = z.object({
 
 const feed = z.object({ code: z.string(), data: z.array(task) })
 
-/**
- * Suno through Tu-zi's format. `mv` carries the model id, and a prompt alone is enough. The feed is polled
- * until `SUCCESS` with audio on every song. A `fail_reason` or a `FAILURE` status fails the task.
- */
 export const sunoMusic: Adapter = {
   submit(model, { prompt }) {
     return {

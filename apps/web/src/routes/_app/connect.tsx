@@ -12,8 +12,7 @@ import {
   AlertDialogTrigger,
 } from "@workspace/ui/components/alert-dialog"
 import { Button } from "@workspace/ui/components/button"
-import { Field, FieldGroup, FieldLabel } from "@workspace/ui/components/field"
-import { Input } from "@workspace/ui/components/input"
+import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card"
 import {
   Table,
   TableBody,
@@ -22,11 +21,14 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs"
+import { ArrowUpRightIcon, BookOpenIcon, TerminalIcon } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 
 import { CopyButton } from "@/components/app/copy-button"
 import { PageHeader } from "@/components/app/page-header"
+import { PageShell } from "@/components/app/page-shell"
 import { ago, spend } from "@/lib/format"
 import { connection, revokeClient } from "@/server/admin.functions"
 
@@ -38,132 +40,201 @@ export const Route = createFileRoute("/_app/connect")({
 
 function Connect() {
   const { mcpUrl, tools, clients } = Route.useLoaderData()
-  const command = `claude mcp add --transport http --scope user obscura ${mcpUrl}`
+  const cliCommand = `claude mcp add --transport http --scope user obscura ${mcpUrl}`
+  const jsonConfig = JSON.stringify(
+    { mcpServers: { obscura: { type: "http", url: mcpUrl } } },
+    null,
+    2
+  )
+  const guideModels = models.filter((model) => model.guide)
 
   return (
     <>
       <PageHeader crumbs={[{ label: "Connect" }]} />
-      <div className="flex max-w-4xl flex-col gap-10 p-4 lg:p-6">
-        <section className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-base font-semibold">Add to Claude Code</h2>
-            <p className="text-sm text-muted-foreground">
-              Run the command, then /mcp in Claude Code. A browser opens here to sign in and allow
-              it.
-            </p>
-          </div>
-          <FieldGroup>
-            <Snippet label="Command" text={command} />
-            <Snippet label="MCP URL, for other clients" text={mcpUrl} />
-          </FieldGroup>
-        </section>
 
-        <section className="flex flex-col gap-4">
-          <h2 className="text-base font-semibold">Authorized clients</h2>
-          {clients.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No client has been authorized yet.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Client</TableHead>
-                  <TableHead className="hidden sm:table-cell">Authorized</TableHead>
-                  <TableHead>Last used</TableHead>
-                  <TableHead className="text-right">Generations</TableHead>
-                  <TableHead className="text-right">Cost</TableHead>
-                  <TableHead />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {clients.map((client) => (
-                  <TableRow key={client.clientId}>
-                    <TableCell>
-                      <span className="font-medium">{client.name ?? "Unnamed client"}</span>
-                      <span className="block font-mono text-xs text-muted-foreground">
-                        {client.clientId.slice(0, 12)}
-                      </span>
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">
-                      {client.consentedAt ? ago(client.consentedAt) : "—"}
-                    </TableCell>
-                    <TableCell>{client.lastUsed ? ago(client.lastUsed) : "Never"}</TableCell>
-                    <TableCell className="text-right tabular-nums">{client.tasks}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {spend(client.costUsd)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {client.disabled ? (
-                        <span className="text-sm text-muted-foreground">Revoked</span>
-                      ) : (
-                        <RevokeButton clientId={client.clientId} name={client.name} />
-                      )}
-                    </TableCell>
+      <PageShell>
+        <Card>
+          <CardHeader className="gap-1">
+            <CardTitle className="text-sm font-medium">MCP endpoint</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Tabs defaultValue="claude">
+              <TabsList>
+                <TabsTrigger value="claude">Claude Code</TabsTrigger>
+                <TabsTrigger value="url">HTTP URL</TabsTrigger>
+                <TabsTrigger value="json">JSON</TabsTrigger>
+              </TabsList>
+              <TabsContent value="claude">
+                <CodeSnippet text={cliCommand} label="Copy Claude Code command" />
+              </TabsContent>
+              <TabsContent value="url">
+                <CodeSnippet text={mcpUrl} label="Copy MCP URL" />
+              </TabsContent>
+              <TabsContent value="json">
+                <CodeSnippet text={jsonConfig} label="Copy JSON config" multiline />
+              </TabsContent>
+            </Tabs>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <CardTitle className="text-sm font-medium">Authorized clients</CardTitle>
+            <span className="text-xs text-subtle-foreground tabular-nums">{clients.length}</span>
+          </CardHeader>
+          <CardContent className="px-0 pb-0">
+            {clients.length === 0 ? (
+              <div className="px-5 pb-6 text-sm text-muted-foreground">No connected clients.</div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="pl-5">Client</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="hidden sm:table-cell">Authorized</TableHead>
+                    <TableHead>Last used</TableHead>
+                    <TableHead className="text-right">Tasks</TableHead>
+                    <TableHead className="text-right">Spend</TableHead>
+                    <TableHead className="pr-5" />
                   </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {clients.map((client) => (
+                    <TableRow key={client.clientId}>
+                      <TableCell className="pl-5">
+                        <span className="font-medium text-foreground">
+                          {client.name ?? "Unnamed client"}
+                        </span>
+                        <span className="block font-mono text-xs text-subtle-foreground">
+                          {client.clientId.slice(0, 12)}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                          <span
+                            aria-hidden="true"
+                            className={`size-1.5 rounded-full ${client.disabled ? "bg-subtle-foreground" : "bg-success"}`}
+                          />
+                          <span
+                            className={
+                              client.disabled ? "text-subtle-foreground" : "text-foreground"
+                            }
+                          >
+                            {client.disabled ? "Revoked" : "Active"}
+                          </span>
+                        </span>
+                      </TableCell>
+                      <TableCell className="hidden text-xs sm:table-cell">
+                        <span className="text-muted-foreground">
+                          {client.consentedAt ? ago(client.consentedAt) : "—"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        <span className="text-muted-foreground">
+                          {client.lastUsed ? ago(client.lastUsed) : "Never"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-xs tabular-nums">
+                        {client.tasks.toLocaleString()}
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-xs tabular-nums">
+                        {spend(client.costUsd)}
+                      </TableCell>
+                      <TableCell className="pr-5 text-right">
+                        {!client.disabled && (
+                          <RevokeButton clientId={client.clientId} name={client.name} />
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm font-medium">Tools</CardTitle>
+            </CardHeader>
+            <CardContent className="px-0 pb-0">
+              <ul className="divide-y divide-border/60">
+                {tools.map((tool) => (
+                  <li key={tool.name} className="flex flex-col gap-1 px-5 py-3">
+                    <div className="flex items-center gap-2">
+                      <TerminalIcon
+                        className="size-3.5 text-subtle-foreground"
+                        aria-hidden="true"
+                      />
+                      <code className="font-mono text-xs font-medium text-foreground">
+                        {tool.name}
+                      </code>
+                    </div>
+                    <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                      {tool.description}
+                    </p>
+                  </li>
                 ))}
-              </TableBody>
-            </Table>
+              </ul>
+            </CardContent>
+          </Card>
+
+          {guideModels.length > 0 && (
+            <Card className="h-fit">
+              <CardHeader>
+                <CardTitle className="text-sm font-medium">Prompt guides</CardTitle>
+              </CardHeader>
+              <CardContent className="px-0 pb-0">
+                <ul className="divide-y divide-border/60">
+                  {guideModels.map((model) => (
+                    <li key={model.id}>
+                      <Link
+                        to="/models/$modelId/guide"
+                        params={{ modelId: model.id }}
+                        className="group flex items-center justify-between gap-2 px-5 py-3 text-sm text-foreground transition-colors hover:bg-surface-2/45"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <BookOpenIcon
+                            className="size-3.5 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                          <span>{model.name}</span>
+                        </span>
+                        <ArrowUpRightIcon className="size-3.5 text-subtle-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
           )}
-        </section>
-
-        <section className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-base font-semibold">Prompt guides</h2>
-            <p className="text-sm text-muted-foreground">
-              Some models take their syntax in the prompt. Claude reads the model's guide before it
-              writes one.
-            </p>
-          </div>
-          <ul className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
-            {models
-              .filter((model) => model.guide)
-              .map((model) => (
-                <li key={model.id}>
-                  <Link
-                    to="/models/$modelId/guide"
-                    params={{ modelId: model.id }}
-                    className="text-primary hover:underline"
-                  >
-                    {model.name}
-                  </Link>
-                </li>
-              ))}
-          </ul>
-        </section>
-
-        <section className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-base font-semibold">Tools</h2>
-            <p className="text-sm text-muted-foreground">
-              What a connected client can call, in the words it reads.
-            </p>
-          </div>
-          <dl className="flex flex-col gap-6 text-sm">
-            {tools.map((tool) => (
-              <div key={tool.name} className="grid gap-x-8 gap-y-1 sm:grid-cols-[10rem_1fr]">
-                <dt>
-                  <span className="font-medium">{tool.title}</span>
-                  <span className="block font-mono text-xs text-muted-foreground">{tool.name}</span>
-                </dt>
-                <dd className="text-muted-foreground">{tool.description}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      </div>
+        </div>
+      </PageShell>
     </>
   )
 }
 
-function Snippet({ label, text }: { label: string; text: string }) {
-  const id = `snippet-${label.split(" ")[0]!.toLowerCase()}`
+function CodeSnippet({
+  text,
+  label,
+  multiline = false,
+}: {
+  text: string
+  label: string
+  multiline?: boolean
+}) {
   return (
-    <Field>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <div className="flex items-center gap-2">
-        <Input id={id} readOnly value={text} onFocus={(event) => event.currentTarget.select()} />
-        <CopyButton text={text} label={`Copy ${label.toLowerCase()}`} size="icon" />
-      </div>
-    </Field>
+    <div className="flex items-start justify-between gap-3 rounded-lg border border-border/80 bg-sidebar px-3.5 py-2.5">
+      <pre
+        className={`min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-relaxed text-foreground ${
+          multiline ? "whitespace-pre" : "whitespace-nowrap"
+        }`}
+      >
+        <code>{text}</code>
+      </pre>
+      <CopyButton text={text} label={label} />
+    </div>
   )
 }
 
@@ -172,15 +243,15 @@ function RevokeButton({ clientId, name }: { clientId: string; name: string | nul
   const [pending, setPending] = useState(false)
   return (
     <AlertDialog>
-      <AlertDialogTrigger render={<Button variant="destructive" size="sm" />}>
+      <AlertDialogTrigger render={<Button variant="destructive" size="xs" />}>
         Revoke
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Revoke {name ?? "this client"}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Its tokens stop working now. To use it again, remove and re-add the server in Claude
-            Code, then authorize it.
+            Active tokens stop working immediately. Re-add the server in your client to authorize
+            again.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -192,7 +263,7 @@ function RevokeButton({ clientId, name }: { clientId: string; name: string | nul
               setPending(true)
               await revokeClient({ data: { clientId } })
               setPending(false)
-              toast.success("Revoked")
+              toast.success("Client revoked")
               await router.invalidate()
             }}
           >

@@ -3,7 +3,6 @@ import * as React from "react"
 const MOBILE_BREAKPOINT = 768
 const query = `(max-width: ${MOBILE_BREAKPOINT - 1}px)`
 
-/** Whether the viewport is narrower than the mobile breakpoint. `false` on the server. */
 export function useIsMobile() {
   return React.useSyncExternalStore(
     (onChange) => {

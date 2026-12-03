@@ -1,98 +1,108 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
+import { Button } from "@workspace/ui/components/button"
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
 } from "@workspace/ui/components/sidebar"
-import { BoxesIcon, ListIcon, LogOutIcon, PlugIcon, ReceiptIcon } from "lucide-react"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip"
+import { BoxesIcon, ImagesIcon, LayoutDashboardIcon, LogOutIcon, PlugIcon } from "lucide-react"
 
 import { Logo } from "@/components/app/logo"
 import { authClient } from "@/lib/auth-client"
 
-const SECTIONS = [
-  {
-    label: "Activity",
-    items: [
-      { to: "/tasks", label: "Generations", icon: ListIcon },
-      { to: "/costs", label: "Costs", icon: ReceiptIcon },
-    ],
-  },
-  {
-    label: "Setup",
-    items: [
-      { to: "/models", label: "Models", icon: BoxesIcon },
-      { to: "/connect", label: "Connect", icon: PlugIcon },
-    ],
-  },
+const NAV_ITEMS = [
+  { to: "/", label: "Overview", icon: LayoutDashboardIcon, exact: true },
+  { to: "/tasks", label: "Generations", icon: ImagesIcon, exact: false },
+  { to: "/models", label: "Models", icon: BoxesIcon, exact: false },
+  { to: "/connect", label: "Connect", icon: PlugIcon, exact: false },
 ] as const
 
-export function AppSidebar() {
+export function AppSidebar({ email }: { email: string }) {
   const path = useRouterState({ select: (state) => state.location.pathname })
   const navigate = useNavigate()
-  // On a phone the sidebar is a drawer; picking a page closes it.
   const { setOpenMobile } = useSidebar()
+  const initial = (email[0] ?? "A").toUpperCase()
+
   return (
-    <Sidebar>
-      <SidebarHeader>
+    <Sidebar collapsible="icon">
+      <SidebarHeader className="px-3 pt-3.5 pb-2">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
               size="lg"
-              render={<Link to="/tasks" onClick={() => setOpenMobile(false)} />}
+              tooltip="Obscura"
+              render={<Link to="/" onClick={() => setOpenMobile(false)} />}
             >
-              <Logo className="size-8" />
-              <span className="font-semibold">Obscura</span>
+              <Logo className="size-7" />
+              <span className="text-sm font-semibold tracking-tight text-foreground">Obscura</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <SidebarContent>
-        {SECTIONS.map((section) => (
-          <SidebarGroup key={section.label}>
-            <SidebarGroupLabel>{section.label}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {section.items.map((item) => {
-                  const active = path.startsWith(item.to)
-                  return (
-                    <SidebarMenuItem key={item.to}>
-                      <SidebarMenuButton
-                        isActive={active}
-                        render={<Link to={item.to} onClick={() => setOpenMobile(false)} />}
-                      >
-                        <item.icon />
-                        <span>{item.label}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  )
-                })}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+
+      <SidebarContent className="px-1.5 pt-2">
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {NAV_ITEMS.map((item) => {
+                const active = item.exact ? path === item.to : path.startsWith(item.to)
+                return (
+                  <SidebarMenuItem key={item.to}>
+                    <SidebarMenuButton
+                      isActive={active}
+                      tooltip={item.label}
+                      render={<Link to={item.to} onClick={() => setOpenMobile(false)} />}
+                    >
+                      <item.icon />
+                      <span>{item.label}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )
+              })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
+
       <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              onClick={async () => {
-                await authClient.signOut()
-                await navigate({ to: "/sign-in" })
-              }}
+        <div className="flex items-center gap-2.5 group-data-[collapsible=icon]:justify-center">
+          <div
+            aria-hidden="true"
+            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-medium text-foreground"
+          >
+            {initial}
+          </div>
+          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+            {email}
+          </span>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Sign out"
+                  className="shrink-0 group-data-[collapsible=icon]:hidden"
+                  onClick={async () => {
+                    await authClient.signOut()
+                    await navigate({ to: "/sign-in" })
+                  }}
+                />
+              }
             >
               <LogOutIcon />
-              <span>Sign out</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+            </TooltipTrigger>
+            <TooltipContent side="right">Sign out</TooltipContent>
+          </Tooltip>
+        </div>
       </SidebarFooter>
     </Sidebar>
   )

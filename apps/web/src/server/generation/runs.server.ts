@@ -4,7 +4,6 @@ import { storage } from "void/storage"
 import { factsOf, mimeOf } from "./facts"
 import type { Sent } from "./provider.server"
 
-/** A delivered file in R2 under `o/<id>`. The random id is the capability in its public URL. */
 type Stored = {
   id: string
   mime: string
@@ -15,12 +14,6 @@ type Stored = {
   layer?: Layer
 }
 
-/**
- * Where one run of a task stands, kept in `provider_ref`: the provider's task while it runs, the
- * files it delivered, or why it failed. `lost` is a run whose outcome is unknown (a timeout or a
- * 5xx), and `billable` marks a failure that began as lost, since the provider may have charged it.
- * `undelivered` is why a finished provider task's files could not be copied yet.
- */
 export type Run =
   | { pending: string; undelivered?: string }
   | ({ stored: Stored[] } & Usage)
@@ -30,13 +23,11 @@ export type Run =
 export const runsOf = (providerRef: string | null): Run[] =>
   providerRef ? (JSON.parse(providerRef) as Run[]) : []
 
-/** Every file a task's runs delivered, in run order. */
 export const storedOf = (providerRef: string | null) =>
   runsOf(providerRef).flatMap((run) => ("stored" in run ? run.stored : []))
 
 export const outputKey = (id: string) => `o/${id}`
 
-/** The output id in a `/f/<id>.<ext>` file name, or null when it is not one. */
 export function outputIdOf(fileName: string) {
   const id = fileName.split(".")[0] ?? ""
   return /^[0-9a-f]{32}$/.test(id) ? id : null
@@ -45,7 +36,6 @@ export function outputIdOf(fileName: string) {
 const FETCH_TRIES = 3
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** A provider's output link, asked again after a dropped connection, a 5xx or a 429. */
 async function download(url: string): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
     const response = await fetch(url).catch((error: unknown) => {
@@ -64,7 +54,6 @@ const randomId = () =>
     b.toString(16).padStart(2, "0")
   ).join("")
 
-/** Copies one delivered output into R2, so no provider link (which expires) is kept. */
 async function store(taskId: string, output: Output): Promise<Stored> {
   let bytes: Uint8Array
   let mime: string
@@ -95,10 +84,6 @@ async function store(taskId: string, output: Output): Promise<Stored> {
   }
 }
 
-/**
- * What a provider's answer for one run becomes. A done run is stored at once. A polled run whose
- * files could not be copied stays pending, so the next poll fetches them again.
- */
 export async function runOf(taskId: string, sent: Sent, providerTask?: string): Promise<Run> {
   if (sent.state === "pending") return { pending: sent.taskId }
   if (sent.state === "failed") return { failed: sent.reason }

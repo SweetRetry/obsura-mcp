@@ -10,17 +10,14 @@ const response = z.object({
   data: z.array(z.object({ b64_json: z.string().optional(), url: z.string().optional() })),
 })
 
-/** The `WxH` a request sends for a ratio. */
 function sizeOf(ratio: AspectRatio): string {
   const { width, height } = dimensionsOf(ratio)
   return `${width}x${height}`
 }
 
-/** The format the bytes are in, read from their signature, since the response does not name it. */
 const mimeOf = (base64: string) =>
   base64.startsWith("/9j/") ? "image/jpeg" : base64.startsWith("UklGR") ? "image/webp" : "image/png"
 
-/** GPT Image on an OpenAI-compatible endpoint. A prompt alone goes as JSON to `generations`. Any reference makes an `edits` upload. */
 export const openaiImages: Adapter = {
   submit(model, { prompt, references, params }) {
     const ratio = ratioOf(params.aspectRatio)
@@ -30,7 +27,6 @@ export const openaiImages: Adapter = {
       ...(ratio && { size: sizeOf(ratio) }),
       ...(params.quality && { quality: params.quality }),
       ...(params.complexity && { complexity: params.complexity }),
-      // No format control in the product, so PNG is fixed.
       output_format: "png",
       ...(params.count !== undefined && { n: params.count }),
     }

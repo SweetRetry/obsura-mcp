@@ -1,7 +1,8 @@
-// Shared motion tokens. DESIGN.md › Motion sets one curve for everything; `MotionConfig`
-// in __root.tsx applies it by default, and `EASE` is it for the places that spell a
-// transition out (another duration, or the Web Animations API). The springs have no
-// bounce: their damping ratios sit above 1.
+export const EASE = [0.22, 1, 0.36, 1] as const
 
-/** Retry's one curve. */
-export const EASE = [0.2, 0, 0, 1] as const
+export const MODAL_SPRING = {
+  type: "spring",
+  stiffness: 420,
+  damping: 36,
+  mass: 0.88,
+} as const

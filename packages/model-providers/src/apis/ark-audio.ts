@@ -4,16 +4,11 @@ import { apiModelOf } from "../lib/model"
 import { type Adapter, json, unreadable } from "./api"
 import { contentOf } from "./content"
 
-/** `duration_ms` is what Ark bills. `final_duration_ms` is the length of the file. */
 const answer = z.object({
   content: z.object({ audios: z.array(z.object({ url: z.string() })) }),
   usage: z.object({ duration_ms: z.number(), final_duration_ms: z.number().optional() }).optional(),
 })
 
-/**
- * Seed Audio on Ark answers in the same request. It asks for MP3, since six minutes of WAV is 63 MB
- * and a Worker holds each output in memory while it copies it.
- */
 export const arkAudio: Adapter = {
   submit(model, { prompt, references, params }) {
     return {

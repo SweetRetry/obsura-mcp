@@ -1,48 +1,59 @@
 import { FilmIcon, ImageOffIcon, MusicIcon } from "lucide-react"
-import { motion } from "motion/react"
 
 import { GenerationOverlay } from "@/components/ui/generation-overlay"
 
 type Output = { url: string; mime: string }
 
-/**
- * A task's first output as a square. An open task with nothing yet shows the generating flow; a
- * video or audio output, or a finished task with none, shows an icon in its place, so a grid of
- * mixed tasks keeps its rhythm. `layoutId` is the one the task's modal grows out of.
- */
 export function Thumb({
   id,
-  layoutId,
   prompt,
   outputs,
   pending,
-  className,
+  className = "",
+  zoomOnHover = false,
 }: {
   id: string
-  layoutId: string
   prompt: string
   outputs: Output[]
   pending: boolean
-  className: string
+  className?: string
+  zoomOnHover?: boolean
 }) {
   const first = outputs[0]
-  if (pending && !first)
+  const count = outputs.length
+
+  if (pending && !first) {
     return (
-      <motion.div layoutId={layoutId} className={className}>
+      <div className={`relative overflow-hidden rounded-lg bg-sidebar ${className}`}>
         <GenerationOverlay id={id} pending />
-      </motion.div>
+      </div>
     )
+  }
+
+  const isImage = Boolean(first?.mime.startsWith("image/"))
   const Icon = !first ? ImageOffIcon : first.mime.startsWith("video/") ? FilmIcon : MusicIcon
+
   return (
-    <motion.div
-      layoutId={layoutId}
-      className={`flex items-center justify-center overflow-hidden rounded-lg bg-muted text-muted-foreground ${className}`}
+    <div
+      className={`relative flex items-center justify-center overflow-hidden rounded-lg bg-sidebar text-subtle-foreground ${className}`}
     >
-      {first?.mime.startsWith("image/") ? (
-        <img src={first.url} alt={prompt} loading="lazy" className="size-full object-cover" />
+      {isImage && first ? (
+        <img
+          src={first.url}
+          alt={prompt}
+          loading="lazy"
+          className={`size-full object-cover ${
+            zoomOnHover ? "transition-transform duration-300 group-hover:scale-105" : ""
+          }`}
+        />
       ) : (
-        <Icon className="size-1/3 max-w-8" aria-hidden />
+        <Icon className="size-1/3 max-w-7" aria-hidden="true" />
       )}
-    </motion.div>
+      {count > 1 && (
+        <span className="pointer-events-none absolute right-1.5 bottom-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-xs font-medium text-foreground tabular-nums backdrop-blur-xs">
+          {count}
+        </span>
+      )}
+    </div>
   )
 }

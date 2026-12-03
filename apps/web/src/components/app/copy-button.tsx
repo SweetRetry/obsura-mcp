@@ -1,9 +1,9 @@
 import { Button } from "@workspace/ui/components/button"
 import { CheckIcon, CopyIcon } from "lucide-react"
+import { AnimatePresence, motion } from "motion/react"
 import { useState } from "react"
 import { toast } from "sonner"
 
-/** Copies `text` and confirms in place for a moment. */
 export function CopyButton({
   text,
   label = "Copy",
@@ -25,11 +25,35 @@ export function CopyButton({
           setCopied(true)
           setTimeout(() => setCopied(false), 1500)
         } catch {
-          toast.error("The clipboard is not available here.")
+          toast.error("Clipboard unavailable.")
         }
       }}
     >
-      {copied ? <CheckIcon /> : <CopyIcon />}
+      <AnimatePresence mode="wait" initial={false}>
+        {copied ? (
+          <motion.span
+            key="check"
+            className="inline-flex text-success"
+            initial={{ opacity: 0, scale: 0.7 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.7 }}
+            transition={{ duration: 0.14 }}
+          >
+            <CheckIcon />
+          </motion.span>
+        ) : (
+          <motion.span
+            key="copy"
+            className="inline-flex"
+            initial={{ opacity: 0, scale: 0.7 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.7 }}
+            transition={{ duration: 0.14 }}
+          >
+            <CopyIcon />
+          </motion.span>
+        )}
+      </AnimatePresence>
     </Button>
   )
 }

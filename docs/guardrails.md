@@ -24,11 +24,14 @@ Hooks come from `lefthook.yml` and install with `pnpm install`. Pre-commit forma
 
 - **Format.** Oxfmt via `vp fmt`, configured in `vite.config.ts` › `fmt`. It owns layout for code and Markdown. Run `pnpm format` and don't hand-format.
 - **Markdown structure.** markdownlint, configured in `.markdownlint-cli2.jsonc`. It adds only what Oxfmt has no opinion on: fence languages, heading levels, links, table alignment. `pnpm md:fix` repairs most of it.
-- **Lint.** Oxlint via `vp lint`, configured in `vite.config.ts` › `lint`, with the typescript, react, jsx-a11y and import plugins. `@shadcn/lint` enforces the `packages/ui` boundary at call sites:
-  - `shadcn/no-restyle` bans appearance classes on atomic `@workspace/ui` controls while allowing layout classes, and opens `spacing`, `rounded` or `typography` on structural and text slots per the `contracts` in `vite.config.ts`.
-  - `shadcn/no-raw-colors`, `shadcn/no-arbitrary-values` and `shadcn/no-inline-styles` keep colors and values on the design tokens.
-  - `shadcn/no-unknown-classes` and `shadcn/require-static-classes` keep class names known and statically readable.
-  - `apps/web/src/components/{agents,scroll-rail,ui}` is the app's own component library and is exempt from the color, value and inline-style rules. `no-restyle` still applies there.
+- **Lint.** Oxlint via `vp lint`, configured in `vite.config.ts` › `lint`, with the typescript, react, jsx-a11y and import plugins. Two JS plugins enforce repo-specific rules:
+  - `obscura/no-comments` (`scripts/lint-no-comments.js`) bans all comments (line, block, JSDoc, JSX and disable directives) in linted source files, paired with `respectEslintDisableDirectives: false` and `reportUnusedDisableDirectives: "error"`.
+  - `@shadcn/lint` enforces the `packages/ui` boundary at call sites:
+    - `shadcn/no-restyle` bans appearance classes on atomic `@workspace/ui` controls while allowing layout classes, and opens `spacing`, `rounded` or `typography` on structural and text slots per the `contracts` in `vite.config.ts`.
+    - `shadcn/no-raw-colors`, `shadcn/no-arbitrary-values` and `shadcn/no-inline-styles` keep colors and values on the design tokens.
+    - `shadcn/no-unknown-classes` and `shadcn/require-static-classes` keep class names known and statically readable.
+    - `apps/web/src/components/{agents,scroll-rail,ui}` is the app's own component library and is exempt from the color, value and inline-style rules. `no-restyle` still applies there.
+    - `packages/ui/test/utils.test.ts` is exempt from `shadcn/no-arbitrary-values` because it tests `cn` merging with arbitrary class inputs.
 - **Rule scans.** `pnpm rules:check` runs three scans with no room for judgment:
   - `zod:check` fails on Zod v3 patterns and deprecated APIs ([rules/zod-v4/README.md](rules/zod-v4/README.md)).
   - `ui:check` runs the [sweet-mode](../.agents/skills/sweet-mode/SKILL.md) scanner. It fails on fields joined by `·`, `transition-all`, transitions on layout properties, `ease-in`, entering from `scale: 0`, z-index off the `-z-10` to `z-50` ladder, hard-coded colors and Tailwind palette colors in classes, call-site shadows, decorative gradients and blur glows, static text faded with opacity, arbitrary font sizes and families, weights off the ladder, horizontal `<Separator />` and a Card inside a Card. It skips `packages/ui`, `components/ui`, tests and skill directories.

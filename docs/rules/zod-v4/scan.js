@@ -53,7 +53,6 @@ export function scanContent(content, filePath = "inline.ts") {
     const line = lines[lineIndex]
 
     for (const rule of DEPRECATED_PATTERNS) {
-      // The manual exec loop relies on /g to advance lastIndex; without it a zero-length match loops forever.
       if (!rule.pattern.global) {
         throw new Error(`Zod deprecation pattern must be global: ${rule.pattern}`)
       }

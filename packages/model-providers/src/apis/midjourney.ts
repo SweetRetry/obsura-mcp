@@ -3,7 +3,6 @@ import { z } from "zod"
 import type { Outcome } from "../lib/result"
 import { type Adapter, json, unreadable } from "./api"
 
-/** Code 1 is accepted. 21 and 22 mean the task exists or is queued, and still carry its id. */
 const submitted = z.object({
   code: z.number(),
   description: z.string().optional(),
@@ -19,16 +18,11 @@ const task = z.object({
   failReason: z.string().nullish(),
 })
 
-/** `"45%"` into 45, when the proxy reports one. */
 const percent = (progress?: string) => {
   const value = Number.parseFloat(progress ?? "")
   return Number.isFinite(value) ? value : undefined
 }
 
-/**
- * Midjourney behind midjourney-proxy. No product controls: flags such as `--ar` go in the prompt, and image
- * prompts lead as URLs. A finished task is a 2x2 grid, or four images where the proxy splits them.
- */
 export const midjourney: Adapter = {
   submit(_model, { prompt, references }) {
     const urls = references.map((reference) => reference.url)

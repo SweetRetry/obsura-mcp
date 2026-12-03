@@ -10,16 +10,18 @@ import {
   MusicIcon,
   RefreshCwIcon,
 } from "lucide-react"
+import { motion } from "motion/react"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 
 import { CopyButton } from "@/components/app/copy-button"
-import { MediaPreview } from "@/components/app/media-preview"
 import { LocalTime } from "@/components/app/local-time"
-import { taskLayoutId } from "@/components/app/task-layout"
+import { MediaPreview } from "@/components/app/media-preview"
+import { useTaskList } from "@/components/app/task-list-context"
 import { isOpen, TaskState } from "@/components/app/task-state"
 import { FitFrame } from "@/components/ui/fit-frame"
 import { FullScreenView } from "@/components/ui/full-screen-view"
 import { GenerationOverlay } from "@/components/ui/generation-overlay"
+import { EASE, MODAL_SPRING } from "@/lib/ease"
 import { modelName, runs, usd } from "@/lib/format"
 import { taskDetail } from "@/server/admin.functions"
 
@@ -33,10 +35,8 @@ export const Route = createFileRoute("/_app/tasks/$taskId")({
   component: TaskView,
 })
 
-/** Width over height of a tile whose output is still to come, or came without its size. */
 const RATIO = { image: 1, video: 16 / 9, audio: 4 }
 
-/** Enough columns that every tile stays on screen. */
 const columnsOf = (tiles: number) =>
   tiles === 1
     ? ""
@@ -46,20 +46,53 @@ const columnsOf = (tiles: number) =>
         ? "sm:grid-cols-2 lg:grid-cols-3"
         : "sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6"
 
-/** The task over the list it was opened from, so closing it lands where the reader was. */
 function TaskView() {
   const { task } = Route.useLoaderData()
   const navigate = Route.useNavigate()
+  const { taskIds, readOrigin } = useTaskList()
+  const [origin] = useState(readOrigin)
+  const [direction, setDirection] = useState<-1 | 0 | 1>(0)
+  const index = taskIds.indexOf(task.id)
+  const prevId = index > 0 ? taskIds[index - 1] : undefined
+  const nextId = index >= 0 && index < taskIds.length - 1 ? taskIds[index + 1] : undefined
+
+  const goTo = (id: string, dir: -1 | 1) => {
+    setDirection(dir)
+    void navigate({ to: "/tasks/$taskId", params: { taskId: id }, search: true, replace: true })
+  }
+
   return (
     <FullScreenView
-      key={task.id}
-      layoutId={taskLayoutId(task.id)}
-      title="Generation"
+      title={modelName(task.model)}
       meta={<TaskState state={task.state} />}
-      aside={<TaskFacts />}
+      origin={origin}
+      positionLabel={
+        index >= 0 && taskIds.length > 1 ? `${index + 1} / ${taskIds.length}` : undefined
+      }
+      onPrev={prevId ? () => goTo(prevId, -1) : undefined}
+      onNext={nextId ? () => goTo(nextId, 1) : undefined}
+      aside={
+        <motion.div
+          key={task.id}
+          className="flex flex-col gap-6"
+          initial={direction === 0 ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.18, ease: EASE }}
+        >
+          <TaskFacts />
+        </motion.div>
+      }
       onClosed={() => void navigate({ to: "/tasks", search: true })}
     >
-      <TaskOutputs />
+      <motion.div
+        key={task.id}
+        className="flex h-full flex-col"
+        initial={direction === 0 ? false : { opacity: 0, x: direction * 24 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={MODAL_SPRING}
+      >
+        <TaskOutputs />
+      </motion.div>
     </FullScreenView>
   )
 }
@@ -73,16 +106,22 @@ function TaskOutputs() {
     await router.invalidate().finally(() => setRefreshing(false))
   }
   const open = isOpen(task.state)
-  // One tile per run still with the provider. A task not yet sent counts every run.
   const waiting = !open ? 0 : task.pendingRuns || (task.outputs.length ? 0 : task.runs)
   const tiles = task.outputs.length + waiting
-  // The image outputs as one set, so the viewer steps between them.
   const gallery = task.outputs
     .filter((output) => !output.mime.startsWith("video/") && !output.mime.startsWith("audio/"))
     .map((output) => ({ url: output.url, mime: output.mime, alt: task.prompt }))
 
+  useEffect(() => {
+    if (!open) return
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void router.invalidate()
+    }, 5000)
+    return () => window.clearInterval(timer)
+  }, [open, router])
+
   return (
-    <div className="flex flex-col gap-6 lg:h-full">
+    <div className="flex flex-1 flex-col gap-5 lg:h-full">
       {task.failure && (
         <Alert variant="destructive">
           <CircleAlertIcon />
@@ -91,10 +130,13 @@ function TaskOutputs() {
       )}
 
       {tiles === 0 ? (
-        !task.failure && <p className="text-sm text-muted-foreground">Nothing was delivered.</p>
+        !task.failure && (
+          <div className="flex flex-1 items-center justify-center">
+            <p className="text-sm text-muted-foreground">No output delivered.</p>
+          </div>
+        )
       ) : (
-        <div className={`grid gap-6 lg:min-h-0 lg:flex-1 lg:auto-rows-fr ${columnsOf(tiles)}`}>
-          {/* Keyed by position, so a slot that was waiting keeps its overlay and reveals what arrives. */}
+        <div className={`grid gap-5 lg:min-h-0 lg:flex-1 lg:auto-rows-fr ${columnsOf(tiles)}`}>
           {Array.from({ length: tiles }, (_, index) => task.outputs[index]).map((output, index) => {
             const downloadLabel = tiles > 1 ? `Download output ${index + 1}` : "Download"
             const ratio =
@@ -106,7 +148,7 @@ function TaskOutputs() {
                 caption={
                   output && (
                     <>
-                      <span className="text-xs text-muted-foreground tabular-nums">
+                      <span className="font-mono text-xs text-muted-foreground tabular-nums">
                         {output.width && output.height ? `${output.width}×${output.height}` : null}
                         {output.durationMs ? ` ${(output.durationMs / 1000).toFixed(1)}s` : null}
                       </span>
@@ -134,11 +176,11 @@ function TaskOutputs() {
                   prompt={task.prompt}
                 >
                   {!output ? null : output.mime.startsWith("video/") ? (
-                    <video src={output.url} controls className="size-full rounded-lg bg-muted">
+                    <video src={output.url} controls className="size-full rounded-lg bg-background">
                       <track kind="captions" />
                     </video>
                   ) : output.mime.startsWith("audio/") ? (
-                    <div className="flex size-full items-center">
+                    <div className="flex size-full items-center rounded-lg border border-border/70 bg-card px-4">
                       <audio src={output.url} controls className="w-full">
                         <track kind="captions" />
                       </audio>
@@ -163,11 +205,11 @@ function TaskOutputs() {
       )}
 
       {open && (
-        <div className="flex items-center justify-center gap-3">
-          <span className="text-sm text-muted-foreground">
-            {waiting ? `${runs(waiting)} still with the provider.` : "Saving the files."}
+        <div className="flex items-center justify-center gap-3 pt-1">
+          <span className="text-xs text-muted-foreground">
+            {waiting ? `${runs(waiting)} in progress` : "Saving outputs"}
           </span>
-          <Button variant="secondary" size="sm" disabled={refreshing} onClick={refresh}>
+          <Button variant="outline" size="sm" disabled={refreshing} onClick={refresh}>
             {refreshing ? (
               <Spinner data-icon="inline-start" />
             ) : (
@@ -185,26 +227,31 @@ function TaskFacts() {
   const { task, price, clientName, sources } = Route.useLoaderData()
   const model = modelOf(task.model)
   const labels = new Map<string, string>(
-    model ? controlsOf(model.params).map((c) => [c.key, c.label]) : []
+    model ? controlsOf(model.params).map((control) => [control.key, control.label]) : []
   )
+
   return (
     <>
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-medium">Prompt</h2>
+          <h2 className="text-xs font-medium text-muted-foreground">Prompt</h2>
           <CopyButton text={task.prompt} label="Copy prompt" />
         </div>
-        <p className="text-sm whitespace-pre-wrap">{task.prompt}</p>
+        <div className="rounded-lg border border-border/70 bg-background/60 p-3">
+          <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground">
+            {task.prompt}
+          </p>
+        </div>
       </section>
 
       {task.references.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium">References</h2>
-          <ul className="flex flex-wrap gap-4">
+        <section className="flex flex-col gap-2.5">
+          <h2 className="text-xs font-medium text-muted-foreground">References</h2>
+          <ul className="flex flex-wrap gap-3">
             {task.references.map((reference, index) => (
-              <li key={`${index}-${reference.url}`} className="flex w-32 flex-col gap-1.5">
+              <li key={`${index}-${reference.url}`} className="flex w-24 flex-col gap-1">
                 <ReferenceMedia url={reference.url} mime={reference.mime} />
-                <span className="text-xs text-muted-foreground">
+                <span className="truncate text-xs text-muted-foreground">
                   {ROLES[reference.role] ?? reference.role}
                 </span>
                 {sources[reference.url] && (
@@ -214,7 +261,7 @@ function TaskFacts() {
                     search
                     className="text-xs text-primary hover:underline"
                   >
-                    From a generation
+                    Source task
                   </Link>
                 )}
               </li>
@@ -223,7 +270,7 @@ function TaskFacts() {
         </section>
       )}
 
-      <Facts>
+      <Facts title="Details">
         <Row label="Model">{modelName(task.model)}</Row>
         {task.runs > 1 && <Row label="Runs">{task.runs}</Row>}
         <Row label="Client">{clientName ?? "—"}</Row>
@@ -234,7 +281,7 @@ function TaskFacts() {
       </Facts>
 
       {Object.keys(task.params).length > 0 && (
-        <Facts title="Settings">
+        <Facts title="Parameters">
           {Object.entries(task.params).map(([key, value]) => (
             <Row key={key} label={labels.get(key) ?? key}>
               {String(value)}
@@ -246,22 +293,22 @@ function TaskFacts() {
       <Facts title="Cost">
         <Row label="Quoted">{usd(task.quoteUsd)}</Row>
         <Row label="Delivered">{usd(task.costUsd)}</Row>
-        {task.tokens ? <Row label="Tokens">{task.tokens}</Row> : null}
+        {task.tokens ? <Row label="Tokens">{task.tokens.toLocaleString()}</Row> : null}
         {task.possiblyBilledRuns ? (
-          <Row label="Possibly billed">
+          <Row label="Unconfirmed">
             <span className="text-warning">{runs(task.possiblyBilledRuns)}</span>
           </Row>
         ) : null}
         {price && (
-          <Row label="List price">
-            {price.amount} {price.currency} per {price.per}
+          <Row label="Rate">
+            {price.amount} {price.currency} / {price.per}
           </Row>
         )}
       </Facts>
 
-      <div className="flex items-center gap-1 text-xs text-muted-foreground">
+      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-4 text-xs text-subtle-foreground">
         <span className="min-w-0 truncate font-mono">{task.id}</span>
-        <CopyButton text={task.id} label="Copy task id" />
+        <CopyButton text={task.id} label="Copy task ID" />
       </div>
     </>
   )
@@ -274,23 +321,19 @@ const ROLES: Record<string, string> = {
   mask: "Mask",
 }
 
-/**
- * A reference as a square. Outside URLs often expire (temporary image hosts), so one that no longer
- * loads says so instead of showing a broken image.
- */
 function ReferenceMedia({ url, mime }: { url: string; mime: string }) {
   const [gone, setGone] = useState(false)
   const image = useRef<HTMLImageElement>(null)
-  // An image that failed while the page was server-rendered fired its error before React listened.
   useEffect(() => {
     if (image.current?.complete && image.current.naturalWidth === 0) setGone(true)
   }, [])
-  const box = "flex size-32 items-center justify-center overflow-hidden rounded-lg bg-muted"
+  const box =
+    "flex size-24 items-center justify-center overflow-hidden rounded-lg bg-sidebar border border-border/60"
   if (gone)
     return (
-      <div className={`${box} flex-col gap-1 text-muted-foreground`}>
-        <FileQuestionIcon className="size-5" aria-hidden />
-        <span className="text-xs">Unavailable</span>
+      <div className={`${box} flex-col gap-1 text-subtle-foreground`}>
+        <FileQuestionIcon className="size-4" aria-hidden="true" />
+        <span className="text-xs">Expired</span>
       </div>
     )
   const media = [{ url, mime, alt: "Reference" }]
@@ -312,7 +355,7 @@ function ReferenceMedia({ url, mime }: { url: string; mime: string }) {
     return (
       <MediaPreview media={media} label="Play reference audio">
         <div className={`${box} text-muted-foreground`}>
-          <MusicIcon className="size-5" aria-hidden />
+          <MusicIcon className="size-4" aria-hidden="true" />
         </div>
       </MediaPreview>
     )
@@ -330,12 +373,11 @@ function ReferenceMedia({ url, mime }: { url: string; mime: string }) {
   )
 }
 
-/** A group of label and value rows; the first group needs no title, it follows the prompt. */
 function Facts({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="flex max-w-md flex-col gap-3">
-      {title && <h2 className="text-sm font-medium">{title}</h2>}
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">{children}</dl>
+    <section className="flex flex-col gap-2.5 border-t border-border/60 pt-4">
+      {title && <h2 className="text-xs font-medium text-muted-foreground">{title}</h2>}
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-xs">{children}</dl>
     </section>
   )
 }
@@ -343,8 +385,10 @@ function Facts({ title, children }: { title?: string; children: ReactNode }) {
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
-      <dt>{label}</dt>
-      <dd className="min-w-0 truncate text-right tabular-nums">{children}</dd>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 truncate text-right font-medium text-foreground tabular-nums">
+        {children}
+      </dd>
     </>
   )
 }

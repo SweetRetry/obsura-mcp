@@ -1,9 +1,5 @@
 import { defineConfig } from "vite-plus"
 
-/**
- * Workspace-wide lint, format and test settings for Vite+ (`vp lint`, `vp fmt`, `vp test`).
- * App build and dev settings live in each app's own vite.config.ts.
- */
 export default defineConfig({
   fmt: {
     semi: false,
@@ -20,17 +16,21 @@ export default defineConfig({
     ],
   },
   lint: {
+    options: {
+      reportUnusedDisableDirectives: "error",
+      respectEslintDisableDirectives: false,
+    },
     plugins: ["typescript", "react", "jsx-a11y", "import"],
-    jsPlugins: ["@shadcn/lint"],
+    jsPlugins: ["@shadcn/lint", "./scripts/lint-no-comments.js"],
     settings: {
       shadcn: {
-        note: "Component appearance belongs to packages/ui variants (AGENTS.md › Architecture). Design rules are routed from DESIGN.md.",
+        note: "Component appearance belongs to packages/ui variants (AGENTS.md › Architecture).",
         componentImports: ["^@workspace/ui/components"],
       },
     },
     rules: {
-      // `const { node, ...props } = p` is how a prop is dropped before spreading the rest.
       "no-unused-vars": ["warn", { ignoreRestSiblings: true }],
+      "obscura/no-comments": "error",
       "shadcn/no-restyle": [
         "error",
         {
@@ -57,15 +57,16 @@ export default defineConfig({
     },
     overrides: [
       {
-        // The app's own component library, where appearance is defined rather than applied:
-        // motion values drive inline styles, brand marks carry their colors, and chips size
-        // their type off the container. Like packages/ui, it is exempt from the rules that
-        // keep appearance out of call sites. `no-restyle` still applies, so it composes
-        // packages/ui components by their variants like any other caller.
         files: ["apps/web/src/components/{agents,scroll-rail,ui}/**"],
         rules: {
           "shadcn/no-raw-colors": "off",
           "shadcn/no-inline-styles": "off",
+          "shadcn/no-arbitrary-values": "off",
+        },
+      },
+      {
+        files: ["packages/ui/test/utils.test.ts"],
+        rules: {
           "shadcn/no-arbitrary-values": "off",
         },
       },

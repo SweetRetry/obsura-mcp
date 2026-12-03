@@ -8,7 +8,6 @@ const model = (name: string) => {
   return found
 }
 
-/** What a server does before it sends anything: check the input, then let the adapter write the call. */
 const callFor = (target: MediaModel, input: GenerationInput) => {
   const checked = resolveInput(target, input)
   if (!checked.ok) throw new Error(JSON.stringify(checked.issues))

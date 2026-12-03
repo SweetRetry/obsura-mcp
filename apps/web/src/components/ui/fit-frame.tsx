@@ -1,10 +1,5 @@
 import type { ReactNode } from "react"
 
-/**
- * A figure whose content takes the largest box of the given ratio (width over height) that fits,
- * centered, with the caption right under it. On a wide screen it fits the grid cell or flex item it
- * fills; on a narrow one, the window. The caption's line is kept free while there is no caption.
- */
 export function FitFrame({
   ratio,
   caption,

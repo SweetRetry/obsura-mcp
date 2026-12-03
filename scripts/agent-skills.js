@@ -1,20 +1,3 @@
-/**
- * Keeps the agent skills written elsewhere as committed copies under .agents/skills.
- *
- * A symlink dangles on a fresh clone, renders as a path on GitHub and is skipped by agents that
- * don't follow links, so each skill is a real copy that nobody edits here. Two kinds of source:
- * - package: a skill inside an installed dependency. The copy must match it byte for byte, so a
- *   dependency upgrade that changes the skill shows up here.
- * - repo: a skill in a git repository. The lock records the commit and a content hash, so the
- *   check stays offline and catches local edits; --update pulls the latest commit.
- *
- * Usage:
- *   node scripts/agent-skills.js            check; exit 1 when a copy drifted from its source
- *   node scripts/agent-skills.js --update   rewrite every copy from its source
- *
- * Package sources need `pnpm install` first; --update needs the network for repo sources.
- */
-
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import {
@@ -36,7 +19,6 @@ const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 
 const LOCK = ".agents/skills/skills-lock.json"
 
-/** Each committed copy and the source it mirrors. */
 const SKILLS = [
   { target: ".agents/skills/void", package: "apps/web/node_modules/void/skills/void" },
   {
@@ -56,10 +38,6 @@ function listFiles(directory) {
     .sort()
 }
 
-/**
- * One hash over every file path and its content, so renames and deletions count too.
- * Line endings are normalized so a CRLF checkout doesn't read as an edit.
- */
 function hashDirectory(directory) {
   const hash = createHash("sha256")
 
@@ -71,7 +49,6 @@ function hashDirectory(directory) {
   return hash.digest("hex")
 }
 
-/** Files that differ between the copy and its source, as A/M/D relative to the copy. */
 function diffDirectories(target, source) {
   const targetFiles = new Set(listFiles(target))
   const changes = []
@@ -102,7 +79,6 @@ function replaceWith(target, source) {
   cpSync(source, target, { recursive: true })
 }
 
-/** The reasons a copy drifted; an empty list means it is current. */
 function checkSkill(skill, lock) {
   const target = join(repositoryRoot, skill.target)
 
@@ -130,7 +106,6 @@ function checkSkill(skill, lock) {
   return hashDirectory(target) === locked.hash ? [] : [`edited since ${locked.commit.slice(0, 7)}`]
 }
 
-/** Rewrites one copy and returns where it came from. */
 function updateSkill(skill, lock) {
   const target = join(repositoryRoot, skill.target)
 

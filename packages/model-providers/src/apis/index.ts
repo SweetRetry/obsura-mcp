@@ -20,7 +20,6 @@ const ADAPTERS: Record<ApiId, Adapter> = {
   "suno-music": sunoMusic,
 }
 
-/** The adapter for a model's API. */
 export const apiOf = (model: MediaModel): Adapter => ADAPTERS[model.api]
 
 export type { Adapter, Body, HttpCall } from "./api"

@@ -2,7 +2,6 @@ import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-gr
 
 const RANGES = [1, 7, 30, 90] as const
 
-/** The time range a page reports on, one row above its charts. */
 export function RangePicker({
   days,
   onChange,
@@ -12,11 +11,12 @@ export function RangePicker({
 }) {
   return (
     <ToggleGroup
-      variant="outline"
+      variant="segmented"
       size="sm"
+      spacing={0}
       value={[String(days)]}
       onValueChange={(value: string[]) => value[0] && onChange(Number(value[0]))}
-      aria-label="Range"
+      aria-label="Time range"
     >
       {RANGES.map((range) => (
         <ToggleGroupItem key={range} value={String(range)}>

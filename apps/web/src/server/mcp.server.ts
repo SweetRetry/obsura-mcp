@@ -34,12 +34,10 @@ import {
 import { isOn, offOf } from "./generation/switches.server"
 import { costReport, listTasks, taskView, type TaskView } from "./generation/views.server"
 
-/** Who is calling, from the verified access token: the user (`sub`) and the OAuth client (`azp`). */
 export type Caller = { userId: string; clientId: string | null }
 
 const FINAL = new Set(["succeeded", "partial", "failed"])
 const POLL_MS = 4_000
-/** Keeps a waiting call inside the 60 s request timeout MCP clients default to. */
 const MAX_WAIT_S = 45
 const MAX_BATCH = 6
 
@@ -47,10 +45,6 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 type Report = (message: string) => void
 
-/**
- * Progress notifications for this call, when the client sent a progress token. A client may reset
- * its timeout on each one, and the first one turns the response into a stream.
- */
 function reporterOf(ctx: ServerContext): Report {
   const progressToken = ctx.mcpReq._meta?.progressToken
   if (progressToken === undefined) return () => {}
@@ -63,10 +57,6 @@ function reporterOf(ctx: ServerContext): Report {
   }
 }
 
-/**
- * Advances a task until it is final, `seconds` pass or the client hangs up, so one tool call can
- * return the result.
- */
 async function waitFor(taskId: string, seconds: number, ctx: ServerContext, report: Report) {
   const deadline = Date.now() + Math.min(seconds, MAX_WAIT_S) * 1000
   let task = await taskOf(taskId)
@@ -84,7 +74,6 @@ async function waitFor(taskId: string, seconds: number, ctx: ServerContext, repo
   return task
 }
 
-/** A batch as tool output: the JSON views, plus a link per output so the client can open it. */
 function batchResult(results: (TaskView | { refused: string })[]) {
   const views = results.filter((result): result is TaskView => "id" in result)
   const open = views.filter((view) => !FINAL.has(view.state)).map((view) => view.id)
@@ -102,7 +91,6 @@ function batchResult(results: (TaskView | { refused: string })[]) {
   }
 }
 
-/** A task as tool output: the JSON view, plus a link per output so the client can open it. */
 function taskResult(view: TaskView) {
   const note = FINAL.has(view.state)
     ? undefined
@@ -119,10 +107,6 @@ function taskResult(view: TaskView) {
 const TASKS_EXTENSION = "io.modelcontextprotocol/tasks"
 const TASK_POLL_MS = 5_000
 
-/**
- * A batch as an MCP task (the tasks extension): working until every task in it is final, then
- * completed with the result a blocking `generate` call returns.
- */
 function mcpTask(batch: TaskRow[], origin: string) {
   const times = batch.flatMap((task) =>
     [task.createdAt, task.startedAt, task.finishedAt].flatMap((at) => (at ? [at.getTime()] : []))
@@ -145,7 +129,6 @@ function mcpTask(batch: TaskRow[], origin: string) {
   return { ...handle, status: "completed" as const, result: { resultType: "complete", ...result } }
 }
 
-/** One link per output, named by modality and 1-based index (`prefix` tells a batch's tasks apart). */
 const outputLinks = (view: TaskView, prefix = "") =>
   view.outputs.map((output, index) => ({
     type: "resource_link" as const,
@@ -159,11 +142,6 @@ const refused = (message: string) => ({
   isError: true,
 })
 
-/**
- * Whether the client can show the user a confirmation form. Only a 2026-07-28 request says so (the
- * handler fills the capabilities in from its envelope); a 2025-era request is served statelessly,
- * has none and cannot be asked anything. A bare `elicitation: {}` means form mode.
- */
 function canConfirm(capabilities: ClientCapabilities | undefined) {
   const elicitation = capabilities?.elicitation
   return !!elicitation && (elicitation.form !== undefined || Object.keys(elicitation).length === 0)
@@ -171,7 +149,6 @@ function canConfirm(capabilities: ClientCapabilities | undefined) {
 
 type Checked = { model: MediaModel; runs: number; quote: Quote }
 
-/** What the user is asked before a batch is recorded: per task the model, the runs and the quote, then the total. */
 function confirmation(batch: Checked[]) {
   const usd = ({ usd, price }: Quote) => {
     if (usd !== null) return `$${+usd.toFixed(4)}`
@@ -216,18 +193,15 @@ const reference = z.object({
   mime: z.string().describe("e.g. image/png, image/jpeg, video/mp4"),
 })
 
-/** A price as JSON: the rates and what they bill, without a token model's estimator. */
 function priceView(price: Pricing) {
   const { per, rates, videoIn, referenceImage } = price
   return { per, rates, videoIn, referenceImage }
 }
 
-/** Where a model's guide is read as an MCP resource. */
 const guideUri = (model: MediaModel) => `obscura://guides/${model.id}`
 
 const isoDate = z.iso.datetime({ offset: true }).or(z.iso.date())
 
-/** A fresh MCP server for one request, with the caller bound into every tool. */
 export function mcpServer(caller: Caller) {
   const origin = env.BETTER_AUTH_URL
   const server = new McpServer(
@@ -236,7 +210,6 @@ export function mcpServer(caller: Caller) {
   )
   const takesTasks = () => !!server.server.getClientCapabilities()?.extensions?.[TASKS_EXTENSION]
 
-  /** The caller's tasks behind an MCP task id, or nothing when any of them is missing or not theirs. */
   async function batchOf(mcpTaskId: string) {
     const ids = mcpTaskId.split(",")
     if (ids.length > MAX_BATCH) return undefined
@@ -312,7 +285,6 @@ export function mcpServer(caller: Caller) {
     }
   )
 
-  // The same guides as resources, for clients that let a person attach one.
   for (const model of models) {
     const { guide } = model
     if (!guide) continue
@@ -378,7 +350,6 @@ export function mcpServer(caller: Caller) {
       if (new Set(keys).size !== keys.length)
         return refused("Each task in a batch needs its own client_key.")
 
-      // A retry of a task that already exists spends nothing, so only new tasks are checked and confirmed.
       const retried = await Promise.all(
         requests.map(
           (request) =>
@@ -562,7 +533,6 @@ export function mcpServer(caller: Caller) {
   return server
 }
 
-/** The tools as a client lists them, so a page that describes them cannot drift from them. */
 export async function toolsOf(caller: Caller) {
   const response = await createMcpHandler(() => mcpServer(caller)).fetch(
     new Request(`${env.BETTER_AUTH_URL}/mcp`, {
@@ -574,7 +544,6 @@ export async function toolsOf(caller: Caller) {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     })
   )
-  // A request without the 2026 envelope is answered as an event stream holding the one result.
   const data = /^data: (\{.*)$/m.exec(await response.text())?.[1]
   return toolList.parse(JSON.parse(data ?? "null")).result.tools
 }

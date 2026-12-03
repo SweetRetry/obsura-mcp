@@ -18,7 +18,7 @@ Route content by kind: system and usage knowledge → `docs/`; plans not decided
 - `apps/*` own entry points, composition and app-specific business code. `packages/*` hold only capabilities that several apps or processes already share, never what might be reused someday. Cross package boundaries only through public `exports`.
 - `packages/ui` owns each atomic control's **own appearance**: height, padding, radius, color and type come from its variants (`variant` / `size`), while call sites pass only layout classes (margin, width, flex or grid placement) and props. Container and typography slots (`Card*`, `Dialog*`, `Table*`, `Field*`) allow `spacing`, concentric `rounded` or `typography` per the `contracts` in `vite.config.ts`.
 - A new look goes where its reuse is: a `cva` variant in `packages/ui/src/components/*` when shared across views, otherwise an app component.
-- Changes to `packages/ui/src/styles/globals.css` and `retry.css` need **HITL** (a human confirms first): they hold the global theme and Retry tokens specified in `DESIGN.md`. Agents never change them silently; propose first and wait for explicit approval.
+- Changes to `packages/ui/src/styles/globals.css` and `tokens.css` define the workspace-wide theme tokens.
 - Before building something, check the docs, types and extension points of the dependencies already here. Prefer maintained, production-proven libraries.
 - Tests never start or depend on a container runtime. Integration checks that need outside resources run in an explicit integration environment.
 - Directory names carry the grouping. Inside a directory that already names the domain, a file name says only its own job: `server/notes.functions.ts`, not `server/server-notes-functions.ts`.
@@ -32,7 +32,6 @@ Route content by kind: system and usage knowledge → `docs/`; plans not decided
 | :-------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
 | Void: bindings, CLI, config, deploy                 | [.agents/skills/void/SKILL.md](.agents/skills/void/SKILL.md); its `docs/` live in `apps/web/node_modules/void/docs/` |
 | Using Zod or changing validation                    | `docs/rules/zod-v4/README.md`                                                                                        |
-| Frontend UI: screens, layout, motion, components    | [DESIGN.md](DESIGN.md)                                                                                               |
 | Env vars, secrets, deploy, AI Gateway               | [docs/deployment.md](docs/deployment.md)                                                                             |
 | What a request actually did: logs, traces, `cf-ray` | [docs/observability.md](docs/observability.md)                                                                       |
 

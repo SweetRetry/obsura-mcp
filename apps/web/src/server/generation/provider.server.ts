@@ -11,29 +11,13 @@ import { storage } from "void/storage"
 
 import { outputIdOf, outputKey } from "./runs.server"
 
-/*
- * The one place the server talks to a generation provider. `packages/model-providers` describes
- * each call; this adds the base URL and the key, sends it and reads the answer back through the
- * model's adapter.
- */
-
-/** How long one provider request may take before its status counts as unknown. */
 const REQUEST_MS = 240_000
 
-/**
- * Where a call stands from the server's side. `unknown` is a timeout, a dropped connection or a
- * server error: the provider may still be working, which a generation treats as confirming.
- */
 export type Sent = Outcome | { state: "unknown"; reason: string }
 
-/** A provider's key, by the `keyEnv` the catalog names. Read per call, inside the request. */
 const keyOf = (keyEnv: string) =>
   ({ ARK_API_KEY: env.ARK_API_KEY, TUZI_API_KEY: env.TUZI_API_KEY })[keyEnv]
 
-/**
- * A reference's bytes, for a call that uploads them. Our own outputs (`/f/<id>`) are read from R2:
- * a Worker cannot fetch its own workers.dev URL, Cloudflare answers with an error page instead.
- */
 async function fileOf(url: string): Promise<Blob | { failed: string }> {
   const parsed = new URL(url)
   if (parsed.origin === new URL(env.BETTER_AUTH_URL).origin && parsed.pathname.startsWith("/f/")) {
@@ -94,7 +78,6 @@ async function send(model: MediaModel, call: HttpCall): Promise<{ ok: unknown } 
   }
 }
 
-/** The provider's own error message, when its body carries one. */
 function errorOf(text: string) {
   try {
     const body = JSON.parse(text) as { error?: { message?: string } | string; message?: string }
@@ -105,14 +88,12 @@ function errorOf(text: string) {
   }
 }
 
-/** Submits one run. A synchronous provider answers with the result; an asynchronous one, a task. */
 export async function submitRun(model: MediaModel, input: ResolvedInput): Promise<Sent> {
   const adapter = apiOf(model)
   const sent = await send(model, adapter.submit(model, input))
   return "ok" in sent ? adapter.read(sent.ok) : sent
 }
 
-/** Asks an asynchronous provider where a submitted run stands. */
 export async function pollRun(model: MediaModel, taskId: string): Promise<Sent> {
   const poll = apiOf(model).poll
   if (!poll) return { state: "unknown", reason: `${model.name} has no task to poll` }

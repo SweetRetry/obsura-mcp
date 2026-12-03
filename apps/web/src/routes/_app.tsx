@@ -5,22 +5,23 @@ import { TooltipProvider } from "@workspace/ui/components/tooltip"
 import { AppSidebar } from "@/components/app/app-sidebar"
 import { currentUser } from "@/server/admin.functions"
 
-/** Every admin page: signed in, with the sidebar. */
 export const Route = createFileRoute("/_app")({
   beforeLoad: async () => {
     const user = await currentUser()
     if (!user) throw redirect({ to: "/sign-in" })
+    return { user }
   },
+  loader: ({ context }) => ({ user: context.user }),
   component: AppLayout,
 })
 
 function AppLayout() {
+  const { user } = Route.useLoaderData()
   return (
     <TooltipProvider>
-      {/* Always open on desktop; on a phone the sidebar is a drawer behind the header button. */}
-      <SidebarProvider open onOpenChange={() => {}}>
-        <AppSidebar />
-        <SidebarInset>
+      <SidebarProvider defaultOpen>
+        <AppSidebar email={user.email} />
+        <SidebarInset className="min-w-0">
           <Outlet />
         </SidebarInset>
       </SidebarProvider>

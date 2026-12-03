@@ -15,7 +15,6 @@ export const Route = createRootRoute({
       { name: "robots", content: "noindex" },
     ],
     links: [
-      // Retry: Inter with the opsz axis.
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
@@ -23,7 +22,6 @@ export const Route = createRootRoute({
         href: "https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..600&display=swap",
       },
       { rel: "stylesheet", href: appCss },
-      // The mark, hand-painted in atelier (works 009 and 010); the small sizes are drawn heavier.
       { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32.png" },
       { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16.png" },
       { rel: "icon", type: "image/png", sizes: "192x192", href: "/icon-192.png" },
@@ -41,7 +39,6 @@ function RootDocument({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        {/* Retry: one curve and duration for every Motion transition; reduced motion follows the OS. */}
         <MotionConfig reducedMotion="user" transition={{ duration: 0.2, ease: EASE }}>
           {children}
           <Toaster />

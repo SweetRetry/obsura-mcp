@@ -15,11 +15,6 @@ const task = z.object({
   error: z.object({ message: z.string() }).nullish(),
 })
 
-/**
- * Seedance on Ark submits a task, then polls it. The prompt and references share one `content` list.
- * Ark spells 4K `4k`. An entry without a ratio control (edit) takes the input's shape
- * (`adaptive`), and one without a duration control (edit) takes the input's length (`-1`).
- */
 export const arkVideo: Adapter = {
   submit(model, { prompt, references, params }) {
     return {
@@ -28,12 +23,10 @@ export const arkVideo: Adapter = {
       body: json({
         model: apiModelOf(model),
         content: [{ type: "text", text: prompt }, ...references.map(contentOf)],
-        // Plain entries leave the task to Ark (`auto`), which reads it from the prompt and references.
         ...(model.mode === "edit" && { omni_reference_task_type: "edit" }),
         ratio: params.aspectRatio ?? "adaptive",
         ...(params.resolution && { resolution: params.resolution.toLowerCase() }),
         duration: params.duration ?? -1,
-        // No seed control in the product, so the request asks for a random one.
         seed: -1,
         ...(params.audio !== undefined && { generate_audio: params.audio }),
         ...(params.lastFrame && { return_last_frame: true }),

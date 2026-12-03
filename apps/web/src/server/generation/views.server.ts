@@ -12,7 +12,6 @@ const EXT: Record<string, string> = {
   "audio/mpeg": "mp3",
 }
 
-/** A task as the MCP tools and the web page show it. Output URLs are public capability links. */
 export function taskView(task: TaskRow, origin: string) {
   const runs = runsOf(task.providerRef)
   const outputs = storedOf(task.providerRef).map((file) => ({
@@ -58,7 +57,6 @@ const inRange = (userId: string, range: Range) =>
   )
 
 export type TaskFilter = Range & {
-  /** Words the prompt contains, or a task id. Case-insensitive for ASCII. */
   query?: string
   model?: string
   state?: TaskRow["state"]
@@ -66,7 +64,6 @@ export type TaskFilter = Range & {
   offset?: number
 }
 
-/** `%` and `_` in the words are matched literally. */
 const contains = (words: string) => `%${words.replace(/[\\%_]/g, (char) => `\\${char}`)}%`
 
 const matching = (userId: string, filter: TaskFilter) => {
@@ -84,7 +81,6 @@ const matching = (userId: string, filter: TaskFilter) => {
   )
 }
 
-/** The generation log, newest first, narrowed by prompt words, model and state. */
 export const listTasks = (userId: string, filter: TaskFilter) =>
   db
     .select()
@@ -94,19 +90,29 @@ export const listTasks = (userId: string, filter: TaskFilter) =>
     .limit(Math.min(filter.limit ?? 20, 200))
     .offset(filter.offset ?? 0)
 
-/** How many tasks match, for paging. */
 export async function countTasks(userId: string, filter: TaskFilter) {
   const [row] = await db.select({ n: count() }).from(generationTask).where(matching(userId, filter))
   return row?.n ?? 0
 }
 
 const day = sql<string>`strftime('%Y-%m-%d', ${generationTask.createdAt} / 1000, 'unixepoch')`
+const hour = sql<string>`strftime('%Y-%m-%dT%H:00:00Z', ${generationTask.createdAt} / 1000, 'unixepoch')`
 
-/**
- * The cost audit over a range, in USD at list price: totals, then per model and per day (UTC).
- * `quotedUsd` is what was estimated at submit; `costUsd` what delivered runs cost; runs that were
- * lost may have been billed by the provider without delivering, so they are counted apart.
- */
+export async function hourlyCostReport(userId: string, range: Range) {
+  const where = inRange(userId, range)
+  return db
+    .select({
+      hour,
+      tasks: count(),
+      failed: sql<number>`sum(case when ${generationTask.state} = 'failed' then 1 else 0 end)`,
+      costUsd: sum(generationTask.costUsd).mapWith(Number),
+    })
+    .from(generationTask)
+    .where(where)
+    .groupBy(hour)
+    .orderBy(hour)
+}
+
 export async function costReport(userId: string, range: Range) {
   const columns = {
     tasks: count(),

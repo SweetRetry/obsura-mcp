@@ -2,12 +2,6 @@ import { describe, expect, it } from "vite-plus/test"
 
 import { cn } from "../src/lib/utils.ts"
 
-/**
- * `cn`'s merge semantics are an implicit contract of every component: each one is written as
- * `cn(variants({ variant, size, className }))`, so the caller's className overrides the variant.
- * The merge engine moved from clsx + tailwind-merge to the cn package, and a mistake there is a
- * silent visual regression, so the contract is pinned here.
- */
 describe("cn", () => {
   it("the later class wins for the same property", () => {
     expect(cn("p-2", "p-4")).toBe("p-4")
@@ -21,10 +15,7 @@ describe("cn", () => {
   })
 
   it("arbitrary and scale values override each other", () => {
-    // These arbitrary values are inputs to the merge, not styles, so the design rule is waived.
-    // eslint-disable-next-line shadcn/no-arbitrary-values
     expect(cn("p-[13px]", "p-3")).toBe("p-3")
-    // eslint-disable-next-line shadcn/no-arbitrary-values
     expect(cn("p-3", "p-[13px]")).toBe("p-[13px]")
   })
 

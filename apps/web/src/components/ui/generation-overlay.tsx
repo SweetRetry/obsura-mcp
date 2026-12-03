@@ -1,26 +1,14 @@
-/* From Motif (motif.sweetretry.com/docs/media/generation-overlay). */
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useId, useMemo, useState } from "react"
 import type { CSSProperties, ReactNode, SyntheticEvent } from "react"
 
 import { cn } from "@workspace/ui/lib/utils"
 
-/* -- The wait, drawn -----------------------------------------------------------
- * A generation is a gap between a prompt and the thing it makes. Rather than a
- * spinner, the surface keeps a soft flow drifting behind the node and hides the
- * result until it is genuinely decodable, then hands it over with one blur-to-focus
- * fade. The flow is decorative; the reveal is the part that has to be honest.
- * --------------------------------------------------------------------------- */
-
-/** The reveal curve. Slower than a UI transition on purpose — this is the shot, not a menu. */
 const EASE = [0.25, 0.55, 0.45, 1] as const
 
-/** The two tones the flow is built from — one warm blue, one cool violet, screened
- *  together. Held fixed: the seed moves the motion, not the palette. */
 const FLOW_A = "oklch(0.81 0.12 252)"
 const FLOW_B = "oklch(0.78 0.08 280)"
 
-/** Focal pairs, kept diagonal so the two tones stay apart wherever the seed lands. */
 const FOCAL_PAIRS = [
   ["50% 20%", "50% 80%"],
   ["30% 30%", "70% 70%"],
@@ -44,10 +32,6 @@ interface FlowSpec {
 
 const flip = (direction: SpinDirection): SpinDirection => (direction === 1 ? -1 : 1)
 
-/**
- * A 32-bit fold, spelled as arithmetic because the linter bans bitwise operators. The
- * `+ 2^32 % 2^32` wrap is what `>>> 0` does, and it lands on the same number.
- */
 const toUint32 = (value: number) => (value + 4_294_967_296) % 4_294_967_296
 
 const hashString = (input: string, seed: number) => {
@@ -58,20 +42,8 @@ const hashString = (input: string, seed: number) => {
   return hash
 }
 
-/**
- * Everything about the flow's motion that a seed decides, hashed once. Same seed in,
- * same motion out — so a remount, a re-render, or a server pass never makes the
- * placeholder jump.
- *
- * The palette is fixed; the seed only changes where each layer starts, which way it
- * turns, how fast it turns and where its light sits. That is enough for two surfaces
- * generating side by side to never share a starting point or a path, without turning
- * the canvas into a colour chart.
- */
 const buildFlowSpec = (seed: string): FlowSpec => {
   const phaseA = hashString(seed, 5381) % 360
-  // Keep the second layer 120–240° away from the first, so the two glows never start
-  // stacked into one blob.
   const phaseB = (phaseA + 120 + (hashString(seed, 52_711) % 120)) % 360
   const [focalA, focalB] =
     FOCAL_PAIRS[hashString(seed, 104_729) % FOCAL_PAIRS.length] ?? FOCAL_PAIRS[0]
@@ -97,14 +69,6 @@ interface MediaRevealState {
   ready: boolean
 }
 
-/**
- * Tracks a pending media element through decode. `loading` is the only value the
- * surface needs: it is true while work is in flight *and* while the result is still
- * being decoded, so the result never appears half-rendered.
- *
- * The handlers are capture-phase, because `img`/`video` load events do not bubble —
- * attaching them to the surface means one set covers whatever media the caller renders.
- */
 const useMediaReveal = (pending: boolean, mediaSrc?: string) => {
   const [state, setState] = useState<MediaRevealState>({
     animate: pending,
@@ -114,8 +78,6 @@ const useMediaReveal = (pending: boolean, mediaSrc?: string) => {
     ready: false,
   })
 
-  // Adjusting state during render, so a new generation resets the reveal in the same
-  // commit that changed the source — no flash of the previous frame.
   if (state.pending !== pending || state.mediaSrc !== mediaSrc) {
     setState({
       animate: pending || (state.animate && (!state.mediaSrc || state.mediaSrc === mediaSrc)),
@@ -142,8 +104,6 @@ const useMediaReveal = (pending: boolean, mediaSrc?: string) => {
       return
     }
     try {
-      // `decode()` resolves only once the bitmap is ready to paint, which is the real
-      // finish line — `load` fires while the pixels are still being unpacked.
       await target.decode()
       settle(false)
     } catch {
@@ -180,11 +140,6 @@ const useMediaReveal = (pending: boolean, mediaSrc?: string) => {
   }
 }
 
-/**
- * Two screened radial gradients turning at different speeds and, usually, in opposite
- * directions. Where each starts, which way it goes and how fast all come from the
- * seeded spec, so neighbouring nodes never look choreographed.
- */
 const Flow = ({ reducedMotion, spec }: { reducedMotion: boolean; spec: FlowSpec }) => {
   const endA = spec.phaseA + 360 * spec.directionA
   const endB = spec.phaseB + 360 * spec.directionB
@@ -224,41 +179,18 @@ const Flow = ({ reducedMotion, spec }: { reducedMotion: boolean; spec: FlowSpec 
 }
 
 export interface GenerationOverlayProps {
-  /** The media to reveal once it decodes. Omit while nothing exists yet. */
   children?: ReactNode
   className?: string
-  /** Shown along the bottom when the pending media fails. */
   failureLabel?: string
-  /**
-   * Stable id used to phase the flow, so two surfaces on screen do not spin in
-   * lockstep. Defaults to a React id.
-   */
   id?: string
-  /**
-   * Seeds the flow's motion: where each layer starts, which way it turns, how fast it
-   * turns and where its light sits. The palette is fixed, so the same seed always
-   * draws the same motion and concurrent generations never share a starting point or
-   * a path. Defaults to `id`, so a canvas of nodes gets variety for free — pass a
-   * constant to pin one motion everywhere.
-   */
   seed?: string | number
-  /** The src being awaited; the reveal completes when this element decodes. */
   mediaSrc?: string
-  /** Rendered above everything — status lines, retry actions, a toolbar. */
   overlay?: ReactNode
-  /** Whether a generation is in flight. */
   pending: boolean
-  /** Echoed along the bottom while pending, so the wait says what it is waiting for. */
   prompt?: string | null
   style?: CSSProperties
 }
 
-/**
- * The surface a media node shows while generation runs. It hides its children until
- * they are ready, drifts a two-tone flow behind them while they are not, and reveals
- * the result with a blur-to-focus fade. `overlay` is left to the caller: status copy
- * and actions are product decisions, not surface ones.
- */
 export const GenerationOverlay = ({
   children,
   className,

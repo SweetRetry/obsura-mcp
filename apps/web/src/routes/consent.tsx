@@ -2,33 +2,23 @@ import { createFileRoute } from "@tanstack/react-router"
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@workspace/ui/components/card"
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@workspace/ui/components/card"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { Spinner } from "@workspace/ui/components/spinner"
 import { CircleAlertIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { z } from "zod"
 
+import { Logo } from "@/components/app/logo"
 import { authClient } from "@/lib/auth-client"
 
-/**
- * Where the admin approves an MCP client, such as Claude Code, to call the tools for them. The
- * signed `oauth_query` in the URL rides along with the consent call through the client plugin.
- */
 export const Route = createFileRoute("/consent")({
   validateSearch: z.object({
     client_id: z.string().catch(""),
     scope: z.string().optional(),
     redirect_uri: z.string().optional(),
   }),
-  head: () => ({ meta: [{ title: "Authorize a client" }] }),
+  head: () => ({ meta: [{ title: "Authorize client" }] }),
   component: Consent,
 })
 
@@ -60,32 +50,37 @@ function Consent() {
     const result = await authClient.oauth2.consent({ accept })
     if (result.error) {
       setPending(null)
-      setError(result.error.message ?? "That did not go through.")
+      setError(result.error.message ?? "Authorization failed.")
     }
   }
 
   return (
-    <main className="flex min-h-svh items-center justify-center p-4">
+    <main className="flex min-h-svh items-center justify-center bg-sidebar p-6">
       <Card className="w-full max-w-md">
-        <CardHeader>
+        <CardHeader className="gap-3">
+          <Logo className="size-8" />
           <CardTitle>
             {name === undefined ? (
               <Skeleton className="h-5 w-48" />
             ) : (
-              `Authorize ${name ?? "this client"}?`
+              `Authorize ${name ?? "client"}`
             )}
           </CardTitle>
-          <CardDescription>
-            It will generate images, video and audio on your provider accounts, which costs money,
-            and read your generation log and costs.
-          </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-            <dt className="text-muted-foreground">Returns to</dt>
-            <dd className="font-mono">{hostOf(search.redirect_uri) ?? "unknown"}</dd>
+
+        <CardContent className="flex flex-col gap-5">
+          <ul className="flex flex-col gap-1.5 text-sm text-muted-foreground">
+            <li>Generate images, video, and audio billed to your providers.</li>
+            <li>Read generation history and cost reports.</li>
+          </ul>
+
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border border-border/70 bg-background/60 p-3 text-xs">
+            <dt className="text-muted-foreground">Callback</dt>
+            <dd className="truncate text-right font-mono text-foreground">
+              {hostOf(search.redirect_uri) ?? "unknown"}
+            </dd>
             <dt className="text-muted-foreground">Scopes</dt>
-            <dd className="flex flex-wrap gap-1">
+            <dd className="flex flex-wrap justify-end gap-1">
               {scopes.length ? (
                 scopes.map((scope) => (
                   <Badge key={scope} variant="outline">
@@ -93,10 +88,11 @@ function Consent() {
                   </Badge>
                 ))
               ) : (
-                <span>default</span>
+                <Badge variant="outline">default</Badge>
               )}
             </dd>
           </dl>
+
           {error && (
             <Alert variant="destructive">
               <CircleAlertIcon />
@@ -104,14 +100,15 @@ function Consent() {
             </Alert>
           )}
         </CardContent>
-        <CardFooter className="gap-2">
-          <Button onClick={() => answer(true)} disabled={pending !== null}>
-            {pending === "allow" && <Spinner data-icon="inline-start" />}
-            Allow
-          </Button>
+
+        <CardFooter className="justify-end gap-2">
           <Button variant="secondary" onClick={() => answer(false)} disabled={pending !== null}>
             {pending === "deny" && <Spinner data-icon="inline-start" />}
             Deny
+          </Button>
+          <Button onClick={() => answer(true)} disabled={pending !== null}>
+            {pending === "allow" && <Spinner data-icon="inline-start" />}
+            Allow
           </Button>
         </CardFooter>
       </Card>

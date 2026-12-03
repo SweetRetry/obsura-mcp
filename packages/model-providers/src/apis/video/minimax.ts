@@ -11,12 +11,10 @@ const queried = z.object({
   task: z.object({
     id: z.string(),
     status: z.enum(["queued", "running", "succeeded", "failed", "cancelled"]),
-    /** Empty while the task runs, so the url is read only on success. */
     content: z.object({ url: z.string().optional() }).nullish(),
   }),
 })
 
-/** MiniMax-H3 through Tu-zi's MiniMax-shaped route. The prompt and references share one `content` list, as on Ark. Resolutions are capitalized. */
 export const minimaxVideo: Adapter = {
   submit(model, { prompt, references, params }) {
     return {

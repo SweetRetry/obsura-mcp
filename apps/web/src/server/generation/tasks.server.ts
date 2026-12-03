@@ -21,27 +21,14 @@ import { pollRun, submitRun } from "./provider.server"
 import { outputKey, type Run, runOf, runsOf } from "./runs.server"
 import { isOn, offOf } from "./switches.server"
 
-/*
- * A task's state machine. `startTask` sends a queued task to its provider and runs only in the
- * `generations` queue, so a synchronous provider call outlives whoever asked for it. `advanceTask`
- * moves one task along and is safe to call any number of times from anywhere at once (the MCP
- * tools, the web page and the cron all call it): every transition is an UPDATE guarded by the
- * state it leaves, so only one caller wins it.
- */
-
 export type TaskRow = typeof generationTask.$inferSelect
 
-/** A queued task that never started within this fails. */
 const QUEUE_LIMIT_MS = 10 * 60_000
-/** A running task with no recorded runs after this lost its synchronous request. */
 const SYNC_LOST_MS = 10 * 60_000
-/** How long a confirming task keeps polling for a result the provider may still deliver. */
 const CONFIRM_MS = 24 * 3_600_000
 
-/** The most runs one task takes. A model whose run already delivers several outputs takes one. */
 const maxRunsOf = (model: MediaModel) => ((model.outputsPerRun ?? 1) > 1 ? 1 : 4)
 
-/** A media model by catalog id or by its display name. */
 export const mediaModelOf = (key: string): MediaModel | undefined =>
   modelOf(key) ?? models.find((model) => model.name === key)
 
@@ -56,7 +43,6 @@ export type SubmitInput = {
 
 export type Submitted = { ok: TaskRow } | { refused: string }
 
-/** Checks a request against its model and prices it. Records nothing, so it is safe to call to show a quote. */
 export async function checkTask(
   input: SubmitInput
 ): Promise<
@@ -85,7 +71,6 @@ export async function checkTask(
   }
 }
 
-/** The task this user already made with this `clientKey`, if any. */
 export const taskByClientKey = async (userId: string, clientKey: string) =>
   (
     await db
@@ -94,15 +79,10 @@ export const taskByClientKey = async (userId: string, clientKey: string) =>
       .where(and(eq(generationTask.userId, userId), eq(generationTask.clientKey, clientKey)))
   )[0]
 
-/**
- * Accepts a request: checks it against the model, prices it, records it as queued, then queues its start.
- * The same `clientKey` from the same user returns the task it already made.
- */
 export async function submitTask(
   owner: { userId: string; clientId: string | null },
   input: SubmitInput
 ): Promise<Submitted> {
-  // A retry returns the task it already made, even if its model was turned off since.
   if (input.clientKey) {
     const existing = await taskByClientKey(owner.userId, input.clientKey)
     if (existing) return { ok: existing }
@@ -132,7 +112,7 @@ export async function submitTask(
     })
     .onConflictDoNothing()
     .returning()
-  if (!task) return submitTask(owner, input) // Lost a race on the same clientKey: read the winner.
+  if (!task) return submitTask(owner, input)
   await queues.generations.send({ taskId: task.id })
   return { ok: task }
 }
@@ -142,7 +122,6 @@ export const taskOf = async (id: string) =>
 
 const resolved = (run: Run) => "stored" in run || "failed" in run
 
-/** Claims a queued task and submits its runs. Called by the `generations` queue only. */
 export async function startTask(taskId: string, now = new Date()): Promise<void> {
   const task = await taskOf(taskId)
   if (task?.state !== "queued") return
@@ -164,10 +143,6 @@ export async function startTask(taskId: string, now = new Date()): Promise<void>
   return next({ ...task, state: "running" }, model, runs, new Date())
 }
 
-/**
- * Moves one task along: a queued task that the queue never started fails, a running one polls its
- * provider, a confirming one keeps polling until its window closes. Final tasks are left alone.
- */
 export async function advanceTask(taskId: string, now = new Date()): Promise<void> {
   const task = await taskOf(taskId)
   if (!task || !["queued", "running", "confirming"].includes(task.state)) return
@@ -182,7 +157,6 @@ export async function advanceTask(taskId: string, now = new Date()): Promise<voi
 
   const runs = runsOf(task.providerRef)
   if (!runs.length) {
-    // A synchronous submission still in flight, or one whose worker died mid-request.
     if (task.startedAt && now.getTime() - task.startedAt.getTime() > SYNC_LOST_MS)
       await next(
         task,
@@ -196,17 +170,14 @@ export async function advanceTask(taskId: string, now = new Date()): Promise<voi
     runs.map(async (run) => {
       if (!("pending" in run)) return run
       const sent = await pollRun(model, run.pending)
-      // A poll that gets no clear answer asks again next time.
       return sent.state === "unknown" ? run : runOf(task.id, sent, run.pending)
     })
   )
   return next(task, model, polled, now)
 }
 
-/** What a task's runs say it should do next. */
 async function next(task: TaskRow, model: MediaModel, runs: Run[], now: Date) {
   const late = task.state === "confirming" && task.confirmUntil !== null && now > task.confirmUntil
-  // A lost run with no provider task to ask cannot come back, so it fails, possibly billed.
   const final = runs.map((run): Run => ("lost" in run ? { failed: run.lost, billable: true } : run))
   if (final.every(resolved) || late) return settle(task, model, final, now)
   const confirming =
@@ -224,7 +195,6 @@ async function next(task: TaskRow, model: MediaModel, runs: Run[], now: Date) {
     .where(and(eq(generationTask.id, task.id), eq(generationTask.state, task.state)))
 }
 
-/** Ends a task whose runs all resolved (or whose window closed), with its cost for the audit. */
 async function settle(task: TaskRow, model: MediaModel, runs: Run[], now: Date) {
   const delivered = runs.filter((run) => "stored" in run && run.stored.length)
   const billed = (unit: keyof Usage) =>
@@ -272,7 +242,6 @@ async function settle(task: TaskRow, model: MediaModel, runs: Run[], now: Date) 
     )
     .returning({ id: generationTask.id })
   if (!settled.length) {
-    // Another advance settled it first; these copies are nobody's.
     const ids = delivered.flatMap((run) =>
       "stored" in run ? run.stored.map((file) => file.id) : []
     )
@@ -280,7 +249,6 @@ async function settle(task: TaskRow, model: MediaModel, runs: Run[], now: Date) 
   }
 }
 
-/** A task ends before any run was sent: nothing was delivered or billed. */
 async function end(task: TaskRow, failure: string, now: Date) {
   await db
     .update(generationTask)
@@ -288,7 +256,6 @@ async function end(task: TaskRow, failure: string, now: Date) {
     .where(and(eq(generationTask.id, task.id), eq(generationTask.state, task.state)))
 }
 
-/** Every task not yet final, oldest first, which the cron moves along when nobody is polling. */
 export async function advanceDue(now = new Date()) {
   const due = await db
     .select({ id: generationTask.id })

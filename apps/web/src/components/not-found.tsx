@@ -1,15 +1,14 @@
 import { Link } from "@tanstack/react-router"
+import { Button } from "@workspace/ui/components/button"
 
 export function NotFound() {
   return (
-    <main className="mx-auto max-w-2xl px-6 py-12">
-      <h1 className="text-4xl font-semibold">This page isn't here</h1>
-      <p className="mt-4 text-sm text-muted-foreground">
-        Check the address, or start from the home page.
-      </p>
-      <Link to="/" className="link mt-4 inline-block text-sm text-primary">
-        Go home
-      </Link>
+    <main className="flex min-h-svh flex-col items-center justify-center gap-4 p-6 text-center">
+      <span className="font-mono text-xs text-subtle-foreground">404</span>
+      <h1 className="text-2xl font-semibold tracking-tight">Page not found</h1>
+      <Button size="sm" variant="outline" render={<Link to="/" />} nativeButton={false}>
+        Back to Overview
+      </Button>
     </main>
   )
 }

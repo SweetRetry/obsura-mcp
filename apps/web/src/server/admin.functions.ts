@@ -5,7 +5,7 @@ import {
   oauthConsent,
   oauthRefreshToken,
 } from "@db/schema"
-import { type Price, providers } from "@workspace/model-providers"
+import { models, type Price, providers } from "@workspace/model-providers"
 import { createServerFn } from "@tanstack/react-start"
 import { getRequest } from "@tanstack/react-start/server"
 import env from "@env"
@@ -18,26 +18,25 @@ import { toolsOf } from "./mcp.server"
 import { outputIdOf } from "./generation/runs.server"
 import { advanceTask, taskOf } from "./generation/tasks.server"
 import { offOf, setSwitch } from "./generation/switches.server"
-import { costReport, countTasks, listTasks, taskView } from "./generation/views.server"
-
-/*
- * The admin pages' server functions. Every one but `currentUser` runs behind `signedIn`, so it
- * reads only the session's own tasks.
- */
+import {
+  costReport,
+  countTasks,
+  hourlyCostReport,
+  listTasks,
+  taskView,
+} from "./generation/views.server"
 
 const OPEN = new Set(["queued", "running", "confirming"])
 const days = z.number().int().min(1).max(366)
 const DAY = 86_400_000
 const view = (row: Parameters<typeof taskView>[0]) => taskView(row, env.BETTER_AUTH_URL)
 
-/** Polls open tasks once, so a page shows fresh states without waiting for the cron. */
 async function refresh<T extends { id: string; state: string }>(rows: T[]) {
   const open = rows.filter((row) => OPEN.has(row.state))
   await Promise.allSettled(open.map((row) => advanceTask(row.id)))
   return open.length > 0
 }
 
-/** The signed-in admin, or null. The app layout redirects to sign-in on null. */
 export const currentUser = createServerFn().handler(async () => {
   const session = await getAuth().api.getSession({ headers: getRequest().headers })
   return session ? { id: session.user.id, email: session.user.email } : null
@@ -101,10 +100,6 @@ export const taskDetail = createServerFn()
     }
   })
 
-/**
- * For each reference that is one of our own outputs, the task that generated it, so the detail
- * page can link back along a chain of edits. Keyed by the reference URL.
- */
 async function sourcesOf(userId: string, references: { url: string }[]) {
   const origin = new URL(env.BETTER_AUTH_URL).origin
   const sources: Record<string, string> = {}
@@ -125,35 +120,92 @@ async function sourcesOf(userId: string, references: { url: string }[]) {
   return sources
 }
 
-export const costsPage = createServerFn()
+const HOUR = 3_600_000
+
+export const consolePage = createServerFn()
   .middleware([signedIn])
   .validator(z.object({ days }))
   .handler(async ({ context, data }) => {
-    // A range of days is whole UTC days ending today, so its total is the sum of its bars.
-    // One day is the last 24 hours, which has no bars.
     const now = Date.now()
-    const bars = data.days === 1 ? 0 : data.days
-    const since = new Date(bars === 0 ? now - DAY : (Math.floor(now / DAY) - bars + 1) * DAY)
-    const { basis, totals, byModel, byDay } = await costReport(context.user.id, { since })
-    const active = new Map(byDay.map((row) => [row.day, row]))
+    const hourly = data.days === 1
+    const startHour = Math.floor(now / HOUR) * HOUR - 23 * HOUR
+    const since = new Date(hourly ? startHour : (Math.floor(now / DAY) - data.days + 1) * DAY)
+
+    const [{ basis, totals, byModel, byDay }, byHour, recentRows, off, clientRows] =
+      await Promise.all([
+        costReport(context.user.id, { since }),
+        hourly ? hourlyCostReport(context.user.id, { since }) : Promise.resolve([]),
+        listTasks(context.user.id, { limit: 5, offset: 0 }),
+        offOf(),
+        db
+          .select({ disabled: oauthClient.disabled })
+          .from(oauthConsent)
+          .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
+          .where(eq(oauthConsent.userId, context.user.id)),
+      ])
+
+    const refreshed = (await refresh(recentRows))
+      ? await listTasks(context.user.id, { limit: 5, offset: 0 })
+      : recentRows
+
+    const series = hourly
+      ? (() => {
+          const active = new Map(byHour.map((row) => [row.hour, row]))
+          return Array.from({ length: 24 }, (_, index) => {
+            const iso = new Date(startHour + index * HOUR).toISOString().slice(0, 13) + ":00:00Z"
+            const row = active.get(iso)
+            return {
+              bucket: iso,
+              costUsd: row?.costUsd ?? 0,
+              tasks: row?.tasks ?? 0,
+              failed: row?.failed ?? 0,
+            }
+          })
+        })()
+      : (() => {
+          const active = new Map(byDay.map((row) => [row.day, row]))
+          return Array.from({ length: data.days }, (_, index) => {
+            const bucket = new Date(since.getTime() + index * DAY).toISOString().slice(0, 10)
+            const row = active.get(bucket)
+            return {
+              bucket,
+              costUsd: row?.costUsd ?? 0,
+              tasks: row?.tasks ?? 0,
+              failed: row?.failed ?? 0,
+            }
+          })
+        })()
+
+    const keys = env as unknown as Record<string, string | undefined>
+    const keylessProviders = providers.filter(
+      (provider) => !off.providers.has(provider.id) && !keys[provider.keyEnv]
+    ).length
+    const activeModels = models.filter(
+      (model) => !off.models.has(model.id) && !off.providers.has(model.provider)
+    ).length
+    const activeClients = clientRows.filter((client) => !client.disabled).length
+
     return {
       basis,
+      hourly,
       totals,
       byModel,
-      byDay: Array.from({ length: bars }, (_, index) => {
-        const day = new Date(since.getTime() + index * DAY).toISOString().slice(0, 10)
-        const row = active.get(day)
-        return { day, costUsd: row?.costUsd ?? 0, tasks: row?.tasks ?? 0 }
-      }),
+      series,
+      recent: refreshed.map(view),
+      platform: {
+        activeModels,
+        totalModels: models.length,
+        keylessProviders,
+        activeClients,
+        mcpUrl: `${env.BETTER_AUTH_URL}/mcp`,
+      },
     }
   })
 
-/** What the admin turned off, for the models page's switches. */
 export const modelsPage = createServerFn()
   .middleware([signedIn])
   .handler(async () => {
     const off = await offOf()
-    // A provider without its key fails every submission, which the page has to say.
     const keys = env as unknown as Record<string, string | undefined>
     return {
       offModels: [...off.models],
@@ -164,7 +216,6 @@ export const modelsPage = createServerFn()
     }
   })
 
-/** Turns a model or a whole provider on or off for every MCP client. */
 export const switchEntry = createServerFn({ method: "POST" })
   .middleware([signedIn])
   .validator(
@@ -175,7 +226,6 @@ export const switchEntry = createServerFn({ method: "POST" })
     return { ok: true }
   })
 
-/** The MCP URL, the tools it offers, and every client the admin has authorized, with its last task and its cost to date. */
 export const connection = createServerFn()
   .middleware([signedIn])
   .handler(async ({ context }) => {
@@ -216,10 +266,6 @@ export const connection = createServerFn()
     }
   })
 
-/**
- * Cuts a client off: it is disabled (the MCP route refuses its tokens at once), its refresh tokens
- * are revoked and its consent is removed. Re-adding the server in Claude Code registers a new one.
- */
 export const revokeClient = createServerFn({ method: "POST" })
   .middleware([signedIn])
   .validator(z.object({ clientId: z.string().max(200) }))

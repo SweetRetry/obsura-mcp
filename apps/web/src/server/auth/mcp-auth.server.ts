@@ -5,15 +5,8 @@ import { db, eq } from "void/db"
 
 import { getAuth, mcpResource } from "./auth.server"
 
-/*
- * Verifies an MCP access token in-process. `requireMcpAuth` from @better-auth/mcp fetches the
- * JWKS over HTTP from this same origin, and a Worker fetching its own workers.dev URL gets a 404
- * from Cloudflare, so the keys are read through the auth API instead of the network.
- */
-
 const metadataUrl = () => `${env.BETTER_AUTH_URL}/.well-known/oauth-protected-resource/mcp`
 
-/** The RFC 9728 challenge an MCP client follows into OAuth discovery. */
 function unauthorized(error?: string) {
   const params = [`resource_metadata="${metadataUrl()}"`]
   if (error) params.unshift(`error="invalid_token"`, `error_description="${error}"`)
@@ -23,7 +16,6 @@ function unauthorized(error?: string) {
   )
 }
 
-/** Runs `handler` with the token's claims when the request carries a valid access token for `/mcp`. */
 export async function withMcpAuth(
   request: Request,
   handler: (claims: JWTPayload) => Promise<Response>
@@ -45,7 +37,6 @@ export async function withMcpAuth(
       error instanceof Error ? error.message.replaceAll('"', "'") : "invalid token"
     )
   }
-  // A revoked client's JWTs stay valid until they expire, so revocation is checked here.
   const [client] = await db
     .select({ disabled: oauthClient.disabled })
     .from(oauthClient)

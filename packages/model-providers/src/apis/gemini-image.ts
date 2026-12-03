@@ -23,7 +23,6 @@ const response = z.object({
   promptFeedback: z.object({ blockReason: z.string() }).optional(),
 })
 
-/** Google's `generateContent`. Image controls sit under `generationConfig.imageConfig`. References go as `fileData` URLs, never inlined. */
 export const geminiImage: Adapter = {
   submit(model, { prompt, references, params }) {
     return {
