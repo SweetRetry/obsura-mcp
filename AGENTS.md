@@ -48,6 +48,10 @@ One option per concern. Don't add alternatives.
 - Icons: lucide-react (installed in `packages/ui`).
 - Dates: dayjs.
 
+## Git
+
+Edit, commit and push directly on `main`, without feature branches or pull requests. Every push deploys to production, so run `pnpm verify` first.
+
 ## Verification
 
 - [docs/guardrails.md](docs/guardrails.md) lists every hook, lint rule and scan, when it runs and what to do when one fails.
