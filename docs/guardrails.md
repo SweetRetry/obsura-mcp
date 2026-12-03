@@ -8,6 +8,7 @@ What the codebase checks for an agent, so the agent spends its judgment on desig
 | :------------------ | :------------------ | :--------- | :------- | :------------------- |
 | Format              | `pnpm format:check` | fixes      |          | yes                  |
 | Markdown structure  | `pnpm md:check`     | fixes      |          | yes                  |
+| Prompt guide budget | `pnpm guides:check` | yes        |          | yes                  |
 | Lint                | `pnpm lint`         |            |          | yes                  |
 | Rule scans          | `pnpm rules:check`  | yes        |          | yes                  |
 | Types               | `pnpm typecheck`    |            | yes      | yes                  |
@@ -24,6 +25,7 @@ Hooks come from `lefthook.yml` and install with `pnpm install`. Pre-commit forma
 
 - **Format.** Oxfmt via `vp fmt`, configured in `vite.config.ts` › `fmt`. It owns layout for code and Markdown. Run `pnpm format` and don't hand-format.
 - **Markdown structure.** markdownlint, configured in `.markdownlint-cli2.jsonc`. It adds only what Oxfmt has no opinion on: fence languages, heading levels, links, table alignment. `pnpm md:fix` repairs most of it.
+- **Prompt guide budget.** `scripts/guides-check.js` checks every file under `packages/model-providers/src/guides/*.md`. It warns above 200 lines or 2,000 estimated tokens and fails above 500 lines or 5,000 estimated tokens so guides stay concise in MCP context windows.
 - **Lint.** Oxlint via `vp lint`, configured in `vite.config.ts` › `lint`, with the typescript, react, jsx-a11y and import plugins. Two JS plugins enforce repo-specific rules:
   - `obsura/no-comments` (`scripts/lint-no-comments.js`) bans all comments (line, block, JSDoc, JSX and disable directives) in linted source files, paired with `respectEslintDisableDirectives: false` and `reportUnusedDisableDirectives: "error"`.
   - `@shadcn/lint` enforces the `packages/ui` boundary at call sites:

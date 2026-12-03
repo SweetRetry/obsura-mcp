@@ -24,8 +24,6 @@ const SIDE: Partial<Record<Resolution, number>> = {
   "1K": 1024,
   "1.5K": 1536,
   "2K": 2048,
-  "3K": 3072,
-  "4K": 4096,
 }
 
 function pixelsOf(
@@ -66,9 +64,6 @@ export const arkImages: Adapter = {
         size: pixels ? `${pixels.width}x${pixels.height}` : resolution,
         ...(images.length === 1 && { image: images[0] }),
         ...(images.length > 1 && { image: images }),
-        ...(params.sequential !== undefined && {
-          sequential_image_generation: params.sequential ? "auto" : "disabled",
-        }),
         ...(params.transparent && { background: "transparent", output_format: "png" }),
         ...(model.mode === "layers" && {
           layer_decomposition: true,

@@ -32,6 +32,20 @@ import { PageShell } from "@/components/app/page-shell"
 import { ago, spend } from "@/lib/format"
 import { connection, revokeClient } from "@/server/admin.functions"
 
+function guideTitle(guide: string, fallback: string) {
+  const heading = /^#\s+(.+)$/m.exec(guide)?.[1]?.trim()
+  return heading ? heading.replace(/\s+prompt guide$/i, "") : fallback
+}
+
+function uniqueGuides() {
+  const seen = new Set<string>()
+  return models.flatMap((model) => {
+    if (!model.guide || seen.has(model.guide)) return []
+    seen.add(model.guide)
+    return [{ id: model.id, title: guideTitle(model.guide, model.name) }]
+  })
+}
+
 export const Route = createFileRoute("/_app/connect")({
   loader: () => connection(),
   head: () => ({ meta: [{ title: "Connect" }] }),
@@ -46,7 +60,7 @@ function Connect() {
     null,
     2
   )
-  const guideModels = models.filter((model) => model.guide)
+  const guides = uniqueGuides()
 
   return (
     <>
@@ -180,18 +194,18 @@ function Connect() {
             </CardContent>
           </Card>
 
-          {guideModels.length > 0 && (
+          {guides.length > 0 && (
             <Card className="h-fit">
               <CardHeader>
                 <CardTitle className="text-sm font-medium">Prompt guides</CardTitle>
               </CardHeader>
               <CardContent className="px-0 pb-0">
                 <ul className="divide-y divide-border/60">
-                  {guideModels.map((model) => (
-                    <li key={model.id}>
+                  {guides.map((guide) => (
+                    <li key={guide.id}>
                       <Link
                         to="/models/$modelId/guide"
-                        params={{ modelId: model.id }}
+                        params={{ modelId: guide.id }}
                         className="group flex items-center justify-between gap-2 px-5 py-3 text-sm text-foreground transition-colors hover:bg-surface-2/45"
                       >
                         <span className="inline-flex items-center gap-2">
@@ -199,7 +213,7 @@ function Connect() {
                             className="size-3.5 text-muted-foreground"
                             aria-hidden="true"
                           />
-                          <span>{model.name}</span>
+                          <span>{guide.title}</span>
                         </span>
                         <ArrowUpRightIcon className="size-3.5 text-subtle-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                       </Link>

@@ -18,7 +18,7 @@ export type Shape = AspectRatio | "adaptive"
 export const ratioOf = (shape: Shape | undefined): AspectRatio | undefined =>
   shape === "adaptive" ? undefined : shape
 
-export type Resolution = "1K" | "1.5K" | "2K" | "3K" | "4K" | "480p" | "720p" | "768p" | "1080p"
+export type Resolution = "1K" | "1.5K" | "2K" | "4K" | "480p" | "720p" | "768p" | "1080p"
 
 export type Quality = "low" | "medium" | "high" | "xhigh" | "max"
 
@@ -34,7 +34,6 @@ export type Params = {
   audio: boolean
   lastFrame: boolean
   watermark: boolean
-  sequential: boolean
   transparent: boolean
   layers: number
   textRecognition: boolean
@@ -67,7 +66,6 @@ export const PARAMS: { [K in ParamKey]: { label: string; widget: Widget; unit?: 
   complexity: { label: "Complexity", widget: "choice" },
   duration: { label: "Duration", widget: "slider", unit: "s" },
   count: { label: "Count", widget: "number" },
-  sequential: { label: "Sequential images", widget: "toggle" },
   layers: { label: "Layers", widget: "slider" },
   textRecognition: { label: "Text recognition", widget: "toggle" },
   transparent: { label: "Transparent", widget: "toggle" },

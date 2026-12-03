@@ -4,6 +4,8 @@ import type { Pricing, Rate } from "../lib/price"
 import { outputTokens } from "../lib/gpt-image"
 import type { Provider } from "../lib/provider"
 import midjourneyGuide from "../guides/midjourney.md?raw"
+import minimaxH3Guide from "../guides/minimax-h3.md?raw"
+import sunoGuide from "../guides/suno.md?raw"
 
 export const tuzi: Provider = {
   id: "tuzi",
@@ -144,6 +146,7 @@ export const tuziModels: MediaModel[] = [
       rates: { by: "resolution", rates: { "768p": usd(0.08), "2K": usd(0.13) } },
     },
     framesAlone: true,
+    guide: minimaxH3Guide,
   },
   {
     id: "chirp-hawk",
@@ -153,6 +156,7 @@ export const tuziModels: MediaModel[] = [
     api: "suno-music",
     capabilities: ["text-to-audio"],
     params: {},
+    guide: sunoGuide,
     price: null,
   },
 ]

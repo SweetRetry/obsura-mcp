@@ -26,6 +26,7 @@ export type TaskRow = typeof generationTask.$inferSelect
 const QUEUE_LIMIT_MS = 10 * 60_000
 const SYNC_LOST_MS = 10 * 60_000
 const CONFIRM_MS = 24 * 3_600_000
+const CONNECTIONS_PER_INVOCATION = 6
 
 const maxRunsOf = (model: MediaModel) => ((model.outputsPerRun ?? 1) > 1 ? 1 : 4)
 
@@ -112,9 +113,20 @@ export async function submitTask(
     })
     .onConflictDoNothing()
     .returning()
-  if (!task) return submitTask(owner, input)
-  await queues.generations.send({ taskId: task.id })
-  return { ok: task }
+  return task ? { ok: task } : submitTask(owner, input)
+}
+
+export async function enqueueTasks(tasks: TaskRow[]): Promise<void> {
+  const messages: { taskIds: string[]; runs: number }[] = []
+  for (const task of tasks) {
+    if (task.state !== "queued") continue
+    const open = messages.at(-1)
+    if (open && open.runs + task.runs <= CONNECTIONS_PER_INVOCATION) {
+      open.taskIds.push(task.id)
+      open.runs += task.runs
+    } else messages.push({ taskIds: [task.id], runs: task.runs })
+  }
+  await Promise.all(messages.map(({ taskIds }) => queues.generations.send({ taskIds })))
 }
 
 export const taskOf = async (id: string) =>
@@ -122,7 +134,7 @@ export const taskOf = async (id: string) =>
 
 const resolved = (run: Run) => "stored" in run || "failed" in run
 
-export async function startTask(taskId: string, now = new Date()): Promise<void> {
+async function startTask(taskId: string, now = new Date()): Promise<void> {
   const task = await taskOf(taskId)
   if (task?.state !== "queued") return
   const model = mediaModelOf(task.model)
@@ -141,6 +153,12 @@ export async function startTask(taskId: string, now = new Date()): Promise<void>
   const sent = await Promise.all(Array.from({ length: task.runs }, () => submitRun(model, input)))
   const runs = await Promise.all(sent.map((item) => runOf(task.id, item)))
   return next({ ...task, state: "running" }, model, runs, new Date())
+}
+
+export async function startTasks(taskIds: string[]): Promise<void> {
+  const started = await Promise.allSettled(taskIds.map((id) => startTask(id)))
+  const errors = started.flatMap((task) => (task.status === "rejected" ? [task.reason] : []))
+  if (errors.length) throw new AggregateError(errors, "Some tasks did not start.")
 }
 
 export async function advanceTask(taskId: string, now = new Date()): Promise<void> {

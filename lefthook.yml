@@ -11,6 +11,10 @@ pre-commit:
       run: pnpm exec vp fmt --write --no-error-on-unmatched-pattern {staged_files} && pnpm exec markdownlint-cli2 --no-globs --fix {staged_files}
       stage_fixed: true
 
+    - name: guides
+      glob: "packages/model-providers/src/guides/*.md"
+      run: pnpm guides:check
+
     - name: rules
       run: pnpm rules:check
 

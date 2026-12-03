@@ -9,7 +9,6 @@ export type ImageCapability =
   | "image-edit"
   | "multi-reference"
   | "mask-edit"
-  | "sequential-images"
   | "layer-decomposition"
   | "web-search"
 

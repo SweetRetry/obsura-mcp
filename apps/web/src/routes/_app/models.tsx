@@ -499,7 +499,6 @@ const CAPABILITIES: Record<string, string> = {
   "image-edit": "Image edit",
   "multi-reference": "Multi-ref",
   "mask-edit": "Mask",
-  "sequential-images": "Series",
   "first-frame": "First frame",
   "first-last-frame": "Start/end frame",
   "reference-to-video": "Ref media",

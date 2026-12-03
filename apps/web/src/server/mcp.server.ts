@@ -25,6 +25,7 @@ import { storedOf } from "./generation/runs.server"
 import {
   advanceTask,
   checkTask,
+  enqueueTasks,
   mediaModelOf,
   submitTask,
   taskByClientKey,
@@ -74,33 +75,63 @@ async function waitFor(taskId: string, seconds: number, ctx: ServerContext, repo
   return task
 }
 
+const taskResult = (view: TaskView) => ({
+  id: view.id,
+  state: view.state,
+  model: view.model,
+  outputs: view.outputs.map(({ bytes: _, ...output }) => output),
+  failure: view.failure ?? undefined,
+  quoteUsd: view.quoteUsd ?? undefined,
+  costUsd: view.costUsd ?? undefined,
+  possiblyBilledRuns: view.possiblyBilledRuns || undefined,
+})
+
+const PROMPT_PREVIEW = 120
+
+const taskSummary = (view: TaskView) => ({
+  id: view.id,
+  state: view.state,
+  model: view.model,
+  prompt:
+    view.prompt.length > PROMPT_PREVIEW ? `${view.prompt.slice(0, PROMPT_PREVIEW)}…` : view.prompt,
+  outputs: view.outputs.map((output) => output.url),
+  failure: view.failure ?? undefined,
+  costUsd: view.costUsd ?? undefined,
+  createdAt: view.createdAt,
+})
+
+const taskDetail = (view: TaskView) => ({
+  ...taskResult(view),
+  prompt: view.prompt,
+  params: view.params,
+  references: view.references,
+  runs: view.runs,
+  createdAt: view.createdAt,
+})
+
+const jsonText = (value: unknown) => ({ type: "text" as const, text: JSON.stringify(value) })
+
+const rounded = (_: string, field: unknown) =>
+  typeof field === "number" ? +field.toFixed(4) : field
+
 function batchResult(results: (TaskView | { refused: string })[]) {
-  const views = results.filter((result): result is TaskView => "id" in result)
-  const open = views.filter((view) => !FINAL.has(view.state)).map((view) => view.id)
-  const note = open.length
-    ? `Still running: ${open.join(", ")}. Call get_task with each task_id (wait_seconds up to ${MAX_WAIT_S}) to collect it.`
-    : undefined
+  const open = results.flatMap((result) =>
+    "id" in result && !FINAL.has(result.state) ? [result.id] : []
+  )
+  const body = {
+    tasks: results.map((result) => ("id" in result ? taskResult(result) : result)),
+    note: open.length
+      ? `Still running. Call get_task with task_ids ${JSON.stringify(open)} and wait_seconds ${MAX_WAIT_S} to collect them.`
+      : undefined,
+  }
   return {
     content: [
-      { type: "text" as const, text: JSON.stringify({ tasks: results, note }) },
+      jsonText(body),
       ...results.flatMap((result, i) =>
         "id" in result ? outputLinks(result, results.length > 1 ? `task-${i + 1}-` : "") : []
       ),
     ],
-    structuredContent: { tasks: results },
-  }
-}
-
-function taskResult(view: TaskView) {
-  const note = FINAL.has(view.state)
-    ? undefined
-    : `Still ${view.state}. Call get_task with task_id "${view.id}" (wait_seconds up to ${MAX_WAIT_S}) to collect it.`
-  return {
-    content: [
-      { type: "text" as const, text: JSON.stringify(note ? { ...view, note } : view) },
-      ...outputLinks(view),
-    ],
-    structuredContent: view,
+    structuredContent: body,
   }
 }
 
@@ -179,7 +210,6 @@ const params = z
     audio: z.boolean(),
     lastFrame: z.boolean(),
     watermark: z.boolean(),
-    sequential: z.boolean(),
     transparent: z.boolean(),
     layers: z.number(),
     textRecognition: z.boolean(),
@@ -200,7 +230,11 @@ function priceView(price: Pricing) {
 
 const guideUri = (model: MediaModel) => `obsura://guides/${model.id}`
 
-const isoDate = z.iso.datetime({ offset: true }).or(z.iso.date())
+const isoDate = z
+  .string()
+  .describe("ISO 8601 date or datetime.")
+  .pipe(z.iso.datetime({ offset: true }).or(z.iso.date()))
+  .transform((value) => new Date(value))
 
 export function mcpServer(caller: Caller) {
   const origin = env.BETTER_AUTH_URL
@@ -210,8 +244,7 @@ export function mcpServer(caller: Caller) {
   )
   const takesTasks = () => !!server.server.getClientCapabilities()?.extensions?.[TASKS_EXTENSION]
 
-  async function batchOf(mcpTaskId: string) {
-    const ids = mcpTaskId.split(",")
+  async function batchOf(ids: string[]) {
     if (ids.length > MAX_BATCH) return undefined
     const batch = await Promise.all(ids.map((id) => taskOf(id)))
     return batch.every((task) => task?.userId === caller.userId) ? (batch as TaskRow[]) : undefined
@@ -219,12 +252,13 @@ export function mcpServer(caller: Caller) {
 
   const taskIdParams = { params: z.object({ taskId: z.string() }) }
   server.server.setRequestHandler("tasks/get", taskIdParams, async ({ taskId }) => {
-    const batch = await batchOf(taskId)
+    const ids = taskId.split(",")
+    const batch = await batchOf(ids)
     if (!batch) throw new ProtocolError(ProtocolErrorCode.InvalidParams, "No such task.")
     await Promise.all(
       batch.filter((task) => !FINAL.has(task.state)).map((task) => advanceTask(task.id))
     )
-    return mcpTask((await batchOf(taskId)) ?? batch, origin)
+    return mcpTask((await batchOf(ids)) ?? batch, origin)
   })
   server.server.setRequestHandler("tasks/cancel", taskIdParams, async () => {
     throw new ProtocolError(
@@ -384,6 +418,7 @@ export function mcpServer(caller: Caller) {
 
       const submitted = await Promise.all(requests.map((request) => submitTask(caller, request)))
       const accepted = submitted.flatMap((result) => ("ok" in result ? [result.ok] : []))
+      await enqueueTasks(accepted)
       if (
         takesTasks() &&
         accepted.length === submitted.length &&
@@ -407,24 +442,27 @@ export function mcpServer(caller: Caller) {
   server.registerTool(
     "get_task",
     {
-      title: "Get task",
+      title: "Get tasks",
       description:
-        "A generation task's state, outputs and cost. Polls the provider; wait_seconds blocks until it finishes or the time passes.",
+        "State, outputs and cost of 1 to 6 generation tasks. Collect a whole batch in one call; wait_seconds blocks until all finish or the time passes.",
       inputSchema: z.object({
-        task_id: z.string(),
-        wait_seconds: z
-          .number()
-          .min(0)
-          .default(0)
-          .describe(`How long to wait for the task to finish, at most ${MAX_WAIT_S}.`),
+        task_ids: z.array(z.string()).min(1).max(MAX_BATCH),
+        wait_seconds: z.number().min(0).default(0).describe(`At most ${MAX_WAIT_S}.`),
       }),
+      annotations: { readOnlyHint: true },
     },
-    async ({ task_id, wait_seconds }, ctx) => {
-      const found = await taskOf(task_id)
-      if (!found || found.userId !== caller.userId) return refused("No such task.")
-      await advanceTask(task_id)
-      const task = (await waitFor(task_id, wait_seconds, ctx, reporterOf(ctx))) ?? found
-      return taskResult(taskView(task, origin))
+    async ({ task_ids, wait_seconds }, ctx) => {
+      const batch = await batchOf(task_ids)
+      if (!batch) return refused("No such task.")
+      const report = reporterOf(ctx)
+      const views = await Promise.all(
+        batch.map(async (found) => {
+          await advanceTask(found.id)
+          const task = (await waitFor(found.id, wait_seconds, ctx, report)) ?? found
+          return taskView(task, origin)
+        })
+      )
+      return batchResult(views)
     }
   )
 
@@ -485,11 +523,13 @@ export function mcpServer(caller: Caller) {
     {
       title: "Search tasks",
       description:
-        "Search the generation log, newest first: by words in the prompt (or a task id), model, state and date. Each task has its outputs' URLs, state and cost.",
+        "Search the generation log, newest first. Each task has its state, output URLs, cost and the start of its prompt; detail adds the full prompt, params and references. A next_offset means there are more.",
       inputSchema: z.object({
         query: z.string().optional().describe("Words the prompt contains, or a task id."),
         model: z.string().optional().describe("A model id from list_models."),
-        limit: z.number().int().min(1).max(200).default(20),
+        limit: z.number().int().min(1).max(50).default(10),
+        offset: z.number().int().min(0).default(0),
+        detail: z.boolean().default(false),
         state: z
           .enum(["queued", "running", "confirming", "succeeded", "partial", "failed"])
           .optional(),
@@ -498,17 +538,15 @@ export function mcpServer(caller: Caller) {
       }),
       annotations: { readOnlyHint: true },
     },
-    async ({ query, model, limit, state, since, until }) => {
-      const rows = await listTasks(caller.userId, {
-        query,
-        model,
-        limit,
-        state,
-        until: until ? new Date(until) : undefined,
-        since: since ? new Date(since) : undefined,
-      })
-      const views = rows.map((row) => taskView(row, origin))
-      return { content: [{ type: "text", text: JSON.stringify(views) }] }
+    async ({ limit, offset, detail, ...filter }) => {
+      const rows = await listTasks(caller.userId, { ...filter, offset, limit: limit + 1 })
+      const page = {
+        tasks: rows
+          .slice(0, limit)
+          .map((row) => (detail ? taskDetail : taskSummary)(taskView(row, origin))),
+        next_offset: rows.length > limit ? offset + limit : undefined,
+      }
+      return { content: [jsonText(page)] }
     }
   )
 
@@ -521,13 +559,11 @@ export function mcpServer(caller: Caller) {
       inputSchema: z.object({ since: isoDate.optional(), until: isoDate.optional() }),
       annotations: { readOnlyHint: true },
     },
-    async ({ since, until }) => {
-      const report = await costReport(caller.userId, {
-        since: since ? new Date(since) : undefined,
-        until: until ? new Date(until) : undefined,
-      })
-      return { content: [{ type: "text", text: JSON.stringify(report) }] }
-    }
+    async (range) => ({
+      content: [
+        { type: "text", text: JSON.stringify(await costReport(caller.userId, range), rounded) },
+      ],
+    })
   )
 
   return server

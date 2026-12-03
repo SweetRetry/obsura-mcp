@@ -1,4 +1,7 @@
 import seedAudioGuide from "../guides/seed-audio.md?raw"
+import seedance20Guide from "../guides/seedance-2-0.md?raw"
+import seedance25Guide from "../guides/seedance-2-5.md?raw"
+import seedream55Guide from "../guides/seedream-5-5.md?raw"
 import type { MediaModel } from "../lib/model"
 import { ASPECT_RATIOS, type Params, type ParamSpec, type Resolution } from "../lib/params"
 import type { Pricing, Rate, Rates } from "../lib/price"
@@ -9,13 +12,6 @@ export const bytedance: Provider = {
   name: "ByteDance",
   baseUrl: "https://ark.cn-beijing.volces.com/api/v3",
   keyEnv: "ARK_API_KEY",
-}
-
-function imageParams(resolutions: readonly Resolution[], resolution: Resolution = "2K"): ParamSpec {
-  return {
-    aspectRatio: { options: ASPECT_RATIOS, default: "16:9" },
-    resolution: { options: resolutions, default: resolution },
-  }
 }
 
 const cny = (amount: number): Rate => ({ amount, currency: "CNY" })
@@ -59,15 +55,17 @@ type SeedanceFamily = {
   rates: ByResolution
   videoInRates: ByResolution
   taskTypes: boolean
+  guide: string
 }
 
 function seedance(family: SeedanceFamily): MediaModel[] {
-  const { id, name, resolutions, maxDuration, maxReferences, taskTypes } = family
+  const { id, name, resolutions, maxDuration, maxReferences, taskTypes, guide } = family
   const shared = {
     provider: "bytedance",
     modality: "video",
     api: "ark-video",
     maxReferences,
+    guide,
   } as const
   const controls = {
     resolution: { options: resolutions, default: "720p" },
@@ -120,8 +118,13 @@ export const bytedanceModels: MediaModel[] = [
     modality: "image",
     api: "ark-images",
     capabilities: ["text-to-image", "image-edit", "multi-reference"],
-    params: { ...imageParams(["1K", "1.5K", "2K"]), transparent: { default: false } },
+    params: {
+      aspectRatio: { options: ASPECT_RATIOS, default: "16:9" },
+      resolution: { options: ["1K", "1.5K", "2K"], default: "2K" },
+      transparent: { default: false },
+    },
     maxReferences: 10,
+    guide: seedream55Guide,
     price: seedream55Price,
   },
   {
@@ -139,45 +142,8 @@ export const bytedanceModels: MediaModel[] = [
       textRecognition: { default: false },
     },
     maxReferences: 1,
+    guide: seedream55Guide,
     price: seedream55Price,
-  },
-  {
-    id: "doubao-seedream-5-0-pro-260628",
-    provider: "bytedance",
-    name: "Seedream 5.0 Pro",
-    modality: "image",
-    api: "ark-images",
-    capabilities: ["text-to-image", "image-edit", "multi-reference"],
-    params: imageParams(["1K", "1.5K", "2K"], "1.5K"),
-    maxReferences: 10,
-    price: { per: "output", rates: byResolution({ "1K": 0.3, "1.5K": 0.3, "2K": 0.6 }) },
-  },
-  {
-    id: "doubao-seedream-5-0-flash-260915",
-    provider: "bytedance",
-    name: "Seedream 5.0 Flash",
-    modality: "image",
-    api: "ark-images",
-    capabilities: ["text-to-image", "image-edit", "multi-reference"],
-    params: imageParams(["1K", "1.5K", "2K"]),
-    price: { per: "output", rates: cny(0.12) },
-  },
-  {
-    id: "doubao-seedream-5-0-260128",
-    provider: "bytedance",
-    name: "Seedream 5.0 Lite",
-    modality: "image",
-    api: "ark-images",
-    capabilities: [
-      "text-to-image",
-      "image-edit",
-      "multi-reference",
-      "sequential-images",
-      "web-search",
-    ],
-    params: { ...imageParams(["1K", "2K", "3K", "4K"]), sequential: { default: false } },
-    maxReferences: 14,
-    price: { per: "output", rates: cny(0.22) },
   },
   ...seedance({
     id: "doubao-seedance-2-5-260628",
@@ -188,6 +154,7 @@ export const bytedanceModels: MediaModel[] = [
     rates: { "480p": 70, "720p": 70, "1080p": 77, "4K": 31 },
     videoInRates: { "480p": 42, "720p": 42, "1080p": 46, "4K": 19 },
     taskTypes: true,
+    guide: seedance25Guide,
   }),
   ...seedance({
     id: "doubao-seedance-2-5-flash-261115",
@@ -198,6 +165,7 @@ export const bytedanceModels: MediaModel[] = [
     rates: { "480p": 46, "720p": 46 },
     videoInRates: { "480p": 28, "720p": 28 },
     taskTypes: true,
+    guide: seedance25Guide,
   }),
   ...seedance({
     id: "doubao-seedance-2-0-260128",
@@ -208,6 +176,7 @@ export const bytedanceModels: MediaModel[] = [
     rates: { "480p": 46, "720p": 46, "1080p": 51, "4K": 26 },
     videoInRates: { "480p": 28, "720p": 28, "1080p": 31, "4K": 16 },
     taskTypes: false,
+    guide: seedance20Guide,
   }),
   ...seedance({
     id: "doubao-seedance-2-0-fast-260128",
@@ -218,6 +187,7 @@ export const bytedanceModels: MediaModel[] = [
     rates: { "480p": 37, "720p": 37 },
     videoInRates: { "480p": 22, "720p": 22 },
     taskTypes: false,
+    guide: seedance20Guide,
   }),
   ...seedance({
     id: "doubao-seedance-2-0-mini-260615",
@@ -228,6 +198,7 @@ export const bytedanceModels: MediaModel[] = [
     rates: { "480p": 23, "720p": 23 },
     videoInRates: { "480p": 14, "720p": 14 },
     taskTypes: false,
+    guide: seedance20Guide,
   }),
   {
     id: "doubao-seed-audio-1-5-261128",

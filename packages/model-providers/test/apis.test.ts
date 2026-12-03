@@ -21,12 +21,12 @@ const issuesOf = (target: MediaModel, input: GenerationInput) => {
 
 describe("input", () => {
   it("fills every control the caller leaves out with the model's default", () => {
-    expect(resolveInput(model("Seedream 5.0 Pro"), { prompt: "  a cat  " })).toEqual({
+    expect(resolveInput(model("Seedream 5.5"), { prompt: "  a cat  " })).toEqual({
       ok: true,
       value: {
         prompt: "a cat",
         references: [],
-        params: { aspectRatio: "16:9", resolution: "1.5K" },
+        params: { aspectRatio: "16:9", resolution: "2K", transparent: false },
       },
     })
   })
@@ -48,8 +48,8 @@ describe("input", () => {
 
   it("refuses references the model cannot use", () => {
     const mask = { role: "mask", url: "https://r/m.png", mime: "image/png" } as const
-    expect(issuesOf(model("Seedream 5.0 Pro"), { prompt: "a cat", references: [mask] })).toEqual([
-      { path: "references.0", message: "Seedream 5.0 Pro does not support mask-edit" },
+    expect(issuesOf(model("Seedream 5.5"), { prompt: "a cat", references: [mask] })).toEqual([
+      { path: "references.0", message: "Seedream 5.5 does not support mask-edit" },
     ])
     const last = { role: "last-frame", url: "https://r/l.png", mime: "image/png" } as const
     expect(issuesOf(model("Seedance 2.0"), { prompt: "a cat", references: [last] })).toEqual([
@@ -71,7 +71,7 @@ describe("input", () => {
       url: `https://r/${name}.png`,
       mime: "image/png",
     }))
-    expect(issuesOf(model("Seedream 5.0 Pro"), { prompt: "a cat", references: guides })).toEqual([])
+    expect(issuesOf(model("Seedream 5.5"), { prompt: "a cat", references: guides })).toEqual([])
   })
 })
 
@@ -80,7 +80,7 @@ describe("one product input, each provider's spelling", () => {
 
   it("sends Seedream a resolution's pixels at the ratio", () => {
     expect(
-      callFor(model("Seedream 5.0 Pro"), {
+      callFor(model("Seedream 5.5"), {
         prompt: "a cat",
         params: { aspectRatio: "16:9", resolution: "2K" },
       })
@@ -90,7 +90,7 @@ describe("one product input, each provider's spelling", () => {
       body: {
         kind: "json",
         value: {
-          model: "doubao-seedream-5-0-pro-260628",
+          model: "doubao-seedream-5-5-261028",
           prompt: "a cat",
           size: "2736x1536",
           watermark: false,
@@ -233,7 +233,7 @@ describe("one product input, each provider's spelling", () => {
 describe("every provider's answer, one result shape", () => {
   it("reads Seedream's links and sizes", () => {
     const answer = { data: [{ url: "https://ark/a.png", size: "2048x2048" }] }
-    expect(apiOf(model("Seedream 5.0 Pro")).read(answer)).toEqual({
+    expect(apiOf(model("Seedream 5.5")).read(answer)).toEqual({
       state: "done",
       result: {
         type: "image",
@@ -317,7 +317,7 @@ describe("every provider's answer, one result shape", () => {
   })
 
   it("turns an answer it cannot parse into a failure instead of throwing", () => {
-    const outcome = apiOf(model("Seedream 5.0 Flash")).read({ error: "rate limited" })
+    const outcome = apiOf(model("Seedream 5.5")).read({ error: "rate limited" })
     expect(outcome.state).toBe("failed")
   })
 })

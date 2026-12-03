@@ -19,13 +19,14 @@
     "format:check": "vp fmt --check",
     "md:check": "markdownlint-cli2",
     "md:fix": "markdownlint-cli2 --fix",
+    "guides:check": "node scripts/guides-check.js",
     "zod:check": "node docs/rules/zod-v4/check.js",
     "ui:check": "node .agents/skills/sweet-mode/scripts/ui-guardrails.js",
     "skills:check": "node scripts/agent-skills.js",
     "skills:update": "node scripts/agent-skills.js --update",
     "rules:check": "pnpm zod:check && pnpm ui:check && pnpm skills:check",
     "knip": "knip",
-    "verify": "pnpm format:check && pnpm md:check && pnpm lint && pnpm rules:check && pnpm typecheck && pnpm test && pnpm build && pnpm knip"
+    "verify": "pnpm format:check && pnpm md:check && pnpm guides:check && pnpm lint && pnpm rules:check && pnpm typecheck && pnpm test && pnpm build && pnpm knip"
   },
   "devDependencies": {
     "@shadcn/lint": "^0.2.5",
