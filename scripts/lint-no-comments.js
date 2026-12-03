@@ -24,7 +24,7 @@ const noCommentsRule = {
 }
 
 export default {
-  meta: { name: "obscura" },
+  meta: { name: "obsura" },
   rules: {
     "no-comments": noCommentsRule,
   },

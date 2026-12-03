@@ -30,7 +30,7 @@ export default defineConfig({
     },
     rules: {
       "no-unused-vars": ["warn", { ignoreRestSiblings: true }],
-      "obscura/no-comments": "error",
+      "obsura/no-comments": "error",
       "shadcn/no-restyle": [
         "error",
         {

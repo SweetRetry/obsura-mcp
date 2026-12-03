@@ -1,10 +1,10 @@
-# Obscura
+# Obsura
 
-Obscura is a remote MCP server on Cloudflare, served at `https://obscura.sweetretry.dev`, that lets Claude Code generate images, video and audio through ByteDance Ark and Tu-zi, with a task log and a cost audit. Built on [void-starter](https://github.com/SweetRetry/void-starter); the model catalog comes from olio-void's `packages/model-providers`, without chat models or credits.
+Obsura is a remote MCP server on Cloudflare, served at `https://obsura.sweetretry.dev`, that lets Claude Code generate images, video and audio through ByteDance Ark and Tu-zi, with a task log and a cost audit. Built on [void-starter](https://github.com/SweetRetry/void-starter); the model catalog comes from olio-void's `packages/model-providers`, without chat models or credits.
 
 ## What it does
 
-- **MCP tools** at `/mcp` (Streamable HTTP): `list_models`, `get_model_guide` (the prompt-writing guide of a model whose syntax lives in the prompt, such as Midjourney; also an MCP resource at `obscura://guides/<model id>`), `generate` (a batch of 1 to 6 tasks per call; a client that supports elicitation on protocol 2026-07-28 is sent one confirmation with every task's quote before anything is billed), `get_task`, `view_output` (scaled previews of image outputs, so Claude can look at what it made), `list_tasks` (searchable log), `cost_report`.
+- **MCP tools** at `/mcp` (Streamable HTTP): `list_models`, `get_model_guide` (the prompt-writing guide of a model whose syntax lives in the prompt, such as Midjourney; also an MCP resource at `obsura://guides/<model id>`), `generate` (a batch of 1 to 6 tasks per call; a client that supports elicitation on protocol 2026-07-28 is sent one confirmation with every task's quote before anything is billed), `get_task`, `view_output` (scaled previews of image outputs, so Claude can look at what it made), `list_tasks` (searchable log), `cost_report`.
 - **Standard MCP auth.** OAuth 2.1 with PKCE, dynamic client registration and RFC 9728 discovery, served by Better Auth's `mcp()` plugin. Access tokens are JWTs bound to `/mcp`.
 - **Allowlisted admins.** Sign-in is Google only, and only the addresses in the `ADMIN_EMAILS` secret get an account or a session. Each admin sees its own tasks and costs.
 - **Tasks.** Each request is a row in D1 that moves queued → running → succeeded | partial | failed (`confirming` while a lost run may still deliver). A queue sends each task to its provider, and a cron advances open tasks every minute.
@@ -15,10 +15,10 @@ Obscura is a remote MCP server on Cloudflare, served at `https://obscura.sweetre
 ## Use it from Claude Code
 
 ```sh
-claude mcp add --transport http --scope user obscura https://obscura.sweetretry.dev/mcp
+claude mcp add --transport http --scope user obsura https://obsura.sweetretry.dev/mcp
 ```
 
-Then `/mcp` in Claude Code, pick `obscura`, authenticate, continue with Google and allow.
+Then `/mcp` in Claude Code, pick `obsura`, authenticate, continue with Google and allow.
 
 ## Develop
 
@@ -37,11 +37,16 @@ pnpm --filter web exec void secret sync <file with the server values>
 pnpm run deploy
 ```
 
-The Google client needs `https://obscura.sweetretry.dev/api/auth/callback/google` and `http://localhost:5173/api/auth/callback/google` as authorized redirect URIs. See [docs/deployment.md](docs/deployment.md).
+The Google client needs `https://obsura.sweetretry.dev/api/auth/callback/google` and `http://localhost:5173/api/auth/callback/google` as authorized redirect URIs. See [docs/deployment.md](docs/deployment.md).
 
 ## Brand
 
-The mark and the logo are hand-painted with atelier (works `009-obscura-mark`, `010-obscura-mark-small` for favicon sizes, `011-obscura-logo`). The files in `apps/web/public` are its renders, scaled down and compressed.
+The mark is `apps/web/public/icon.svg`, an O drawn as a lens with one light inside. After changing it, render the touch icon again:
+
+```sh
+cd apps/web/public
+rsvg-convert -w 128 -h 128 --page-width 180 --page-height 180 --left 26 --top 26 --background-color '#14110e' icon.svg -o apple-touch-icon.png
+```
 
 ## Layout
 

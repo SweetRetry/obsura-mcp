@@ -32,17 +32,16 @@ export function AppSidebar({ email }: { email: string }) {
   const initial = (email[0] ?? "A").toUpperCase()
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar>
       <SidebarHeader className="px-3 pt-3.5 pb-2">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
               size="lg"
-              tooltip="Obscura"
               render={<Link to="/" onClick={() => setOpenMobile(false)} />}
             >
               <Logo className="size-7" />
-              <span className="text-sm font-semibold tracking-tight text-foreground">Obscura</span>
+              <span className="text-sm font-semibold tracking-tight text-foreground">Obsura</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -58,7 +57,6 @@ export function AppSidebar({ email }: { email: string }) {
                   <SidebarMenuItem key={item.to}>
                     <SidebarMenuButton
                       isActive={active}
-                      tooltip={item.label}
                       render={<Link to={item.to} onClick={() => setOpenMobile(false)} />}
                     >
                       <item.icon />
@@ -73,16 +71,14 @@ export function AppSidebar({ email }: { email: string }) {
       </SidebarContent>
 
       <SidebarFooter>
-        <div className="flex items-center gap-2.5 group-data-[collapsible=icon]:justify-center">
+        <div className="flex items-center gap-2.5">
           <div
             aria-hidden="true"
             className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-medium text-foreground"
           >
             {initial}
           </div>
-          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
-            {email}
-          </span>
+          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{email}</span>
           <Tooltip>
             <TooltipTrigger
               render={
@@ -90,7 +86,7 @@ export function AppSidebar({ email }: { email: string }) {
                   variant="ghost"
                   size="icon-sm"
                   aria-label="Sign out"
-                  className="shrink-0 group-data-[collapsible=icon]:hidden"
+                  className="shrink-0"
                   onClick={async () => {
                     await authClient.signOut()
                     await navigate({ to: "/sign-in" })

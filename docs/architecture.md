@@ -4,11 +4,11 @@ Void Starter is a Turborepo + pnpm workspace with one app and two shared package
 
 ## Workspace
 
-| Path                         | Owns                                                                                            |
-| :--------------------------- | :---------------------------------------------------------------------------------------------- |
-| `apps/web`                   | The TanStack Start app: routes, server functions, `/api/*` routes, schema and migrations        |
-| `packages/ui`                | shadcn/ui components on Base UI, Obscura Darkroom tokens (`globals.css`), shared hooks and `cn` |
-| `packages/typescript-config` | Shared tsconfig presets                                                                         |
+| Path                         | Owns                                                                                           |
+| :--------------------------- | :--------------------------------------------------------------------------------------------- |
+| `apps/web`                   | The TanStack Start app: routes, server functions, `/api/*` routes, schema and migrations       |
+| `packages/ui`                | shadcn/ui components on Base UI, Obsura Darkroom tokens (`globals.css`), shared hooks and `cn` |
+| `packages/typescript-config` | Shared tsconfig presets                                                                        |
 
 `apps/*` own entry points and app-specific business code. `packages/*` hold only what several apps already share, never what might be reused someday. Packages are consumed through their public `exports`.
 
@@ -52,7 +52,7 @@ Each decision names the alternative it beat, so a later change can tell whether 
 - **Free Workers AI models, through AI Gateway.** `@cf/*` models need no provider key and run on the account's daily free allowance. Every call names the gateway, so logs, cost and caching show in one place.
 - **Motif for the chat UI.** The chat block from Motif (thread, composer, model picker, thinking block, scroll rail) was copied into `src/components` and adapted from Radix to Base UI (`render` instead of `asChild`). It is local code now: knip and lint cover it, and changes are not sent back to Motif. Being where the chat UI's appearance is defined, `components/{agents,scroll-rail,ui}` is exempt from the `shadcn/no-inline-styles`, `no-arbitrary-values` and `no-raw-colors` rules (motion values, brand marks, container-query sizes); `no-restyle` still applies.
 - **Base UI under shadcn/ui.** The components were regenerated on the `base-nova` preset. Base UI has no `Form` registry item; forms use shadcn's `Field` with react-hook-form's `Controller`.
-- **Obscura Darkroom design tokens.** `packages/ui/src/styles/tokens.css` holds the semantic oklch tokens calibrated to Obscura's darkroom palette, and component appearance lives in `packages/ui/src/components`.
+- **Obsura Darkroom design tokens.** `packages/ui/src/styles/tokens.css` holds the semantic oklch tokens calibrated to Obsura's darkroom palette, and component appearance lives in `packages/ui/src/components`.
 - **Vite+ for format, lint and test.** One toolchain (`vp fmt`, `vp lint`, `vp test`) replaces Biome, oxlint config files and a bare Vitest. `@shadcn/lint` rules run inside `vp lint`.
 - **Provider calls run in a queue.** A synchronous provider (GPT Image) holds its request open for minutes, and a Worker cancels a request's work when its caller hangs up. So `generate` only records a queued task and sends it to the `generations` queue (`apps/web/queues/generations.ts`), whose consumer makes the provider call. The cron (`apps/web/crons/generations.ts`) polls asynchronous providers every minute. In local dev a framework-mode app does not run queue consumers on `send()`, so trigger one with the `/__void/queue` command `pnpm dev` prints.
 - **A tool call never outwaits the client.** MCP clients time out a request after 60 s. A client that declares the tasks extension (`io.modelcontextprotocol/tasks`, protocol 2026-07-28) gets an MCP task from `generate` at once and polls `tasks/get` itself, without a model turn. Any other client gets results within 45 s, with `notifications/progress` while it waits, or a task id to collect with `get_task`. SDK 2.4.0 has no tasks extension on the server side, so `mcp.server.ts` registers `tasks/get` and `tasks/cancel` itself.

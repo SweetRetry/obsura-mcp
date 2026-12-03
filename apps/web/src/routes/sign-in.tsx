@@ -7,6 +7,7 @@ import { CircleAlertIcon } from "lucide-react"
 import { useState } from "react"
 import { z } from "zod"
 
+import { Logo } from "@/components/app/logo"
 import { authClient } from "@/lib/auth-client"
 
 export const Route = createFileRoute("/sign-in")({
@@ -43,8 +44,11 @@ function SignIn() {
       <Card className="w-full max-w-sm">
         <CardContent className="flex flex-col gap-6 p-6">
           <div className="flex flex-col items-center gap-3 pt-2 text-center">
-            <img src="/logo.webp" alt="Obscura" className="h-12 w-auto mix-blend-lighten" />
-            <p className="text-xs text-muted-foreground">Admin console</p>
+            <Logo className="size-14" />
+            <div className="flex flex-col gap-1">
+              <h1 className="text-xl font-semibold tracking-tight text-foreground">Obsura</h1>
+              <p className="text-xs text-muted-foreground">Admin console</p>
+            </div>
           </div>
 
           {error && (

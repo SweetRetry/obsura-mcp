@@ -40,9 +40,9 @@ export const Route = createFileRoute("/_app/connect")({
 
 function Connect() {
   const { mcpUrl, tools, clients } = Route.useLoaderData()
-  const cliCommand = `claude mcp add --transport http --scope user obscura ${mcpUrl}`
+  const cliCommand = `claude mcp add --transport http --scope user obsura ${mcpUrl}`
   const jsonConfig = JSON.stringify(
-    { mcpServers: { obscura: { type: "http", url: mcpUrl } } },
+    { mcpServers: { obsura: { type: "http", url: mcpUrl } } },
     null,
     2
   )

@@ -25,7 +25,7 @@ Hooks come from `lefthook.yml` and install with `pnpm install`. Pre-commit forma
 - **Format.** Oxfmt via `vp fmt`, configured in `vite.config.ts` › `fmt`. It owns layout for code and Markdown. Run `pnpm format` and don't hand-format.
 - **Markdown structure.** markdownlint, configured in `.markdownlint-cli2.jsonc`. It adds only what Oxfmt has no opinion on: fence languages, heading levels, links, table alignment. `pnpm md:fix` repairs most of it.
 - **Lint.** Oxlint via `vp lint`, configured in `vite.config.ts` › `lint`, with the typescript, react, jsx-a11y and import plugins. Two JS plugins enforce repo-specific rules:
-  - `obscura/no-comments` (`scripts/lint-no-comments.js`) bans all comments (line, block, JSDoc, JSX and disable directives) in linted source files, paired with `respectEslintDisableDirectives: false` and `reportUnusedDisableDirectives: "error"`.
+  - `obsura/no-comments` (`scripts/lint-no-comments.js`) bans all comments (line, block, JSDoc, JSX and disable directives) in linted source files, paired with `respectEslintDisableDirectives: false` and `reportUnusedDisableDirectives: "error"`.
   - `@shadcn/lint` enforces the `packages/ui` boundary at call sites:
     - `shadcn/no-restyle` bans appearance classes on atomic `@workspace/ui` controls while allowing layout classes, and opens `spacing`, `rounded` or `typography` on structural and text slots per the `contracts` in `vite.config.ts`.
     - `shadcn/no-raw-colors`, `shadcn/no-arbitrary-values` and `shadcn/no-inline-styles` keep colors and values on the design tokens.

@@ -198,14 +198,14 @@ function priceView(price: Pricing) {
   return { per, rates, videoIn, referenceImage }
 }
 
-const guideUri = (model: MediaModel) => `obscura://guides/${model.id}`
+const guideUri = (model: MediaModel) => `obsura://guides/${model.id}`
 
 const isoDate = z.iso.datetime({ offset: true }).or(z.iso.date())
 
 export function mcpServer(caller: Caller) {
   const origin = env.BETTER_AUTH_URL
   const server = new McpServer(
-    { name: "obscura", version: "0.1.0" },
+    { name: "obsura", version: "0.1.0" },
     { capabilities: { extensions: { [TASKS_EXTENSION]: {} } } }
   )
   const takesTasks = () => !!server.server.getClientCapabilities()?.extensions?.[TASKS_EXTENSION]

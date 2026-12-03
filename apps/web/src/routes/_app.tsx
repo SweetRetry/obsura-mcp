@@ -19,7 +19,7 @@ function AppLayout() {
   const { user } = Route.useLoaderData()
   return (
     <TooltipProvider>
-      <SidebarProvider defaultOpen>
+      <SidebarProvider>
         <AppSidebar email={user.email} />
         <SidebarInset className="min-w-0">
           <Outlet />

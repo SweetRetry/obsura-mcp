@@ -28,7 +28,10 @@ export function PageHeader({
         className={`mx-auto flex h-14 w-full items-center gap-3 px-4 sm:px-6 lg:px-8 ${narrow ? "max-w-4xl" : "max-w-6xl"}`}
       >
         <SidebarTrigger className="-ml-1.5" />
-        <Separator orientation="vertical" className="data-vertical:h-4 data-vertical:self-auto" />
+        <Separator
+          orientation="vertical"
+          className="data-vertical:h-4 data-vertical:self-auto md:hidden"
+        />
         <Breadcrumb className="min-w-0 flex-1">
           <BreadcrumbList>
             {crumbs.map((crumb, index) => (
