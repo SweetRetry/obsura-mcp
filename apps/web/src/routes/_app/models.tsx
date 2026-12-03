@@ -2,184 +2,240 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router"
 import {
   controlsOf,
   type MediaModel,
+  type MediaModality,
   models,
   defaultsOf,
   outputsOf,
   type Provider,
+  type ProviderId,
   providers,
   quoteOf,
   type Rate,
   type Rates,
+  usdOf,
 } from "@workspace/model-providers"
-import { Switch } from "@workspace/ui/components/switch"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@workspace/ui/components/table"
-import { ChevronDownIcon } from "lucide-react"
-
-import { motion } from "motion/react"
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@workspace/ui/components/card"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@workspace/ui/components/sheet"
+import { Switch } from "@workspace/ui/components/switch"
+import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group"
 import { Fragment, useState } from "react"
 import { toast } from "sonner"
+import { z } from "zod"
 
 import { CopyButton } from "@/components/app/copy-button"
 import { PageHeader } from "@/components/app/page-header"
 import { modelsPage, switchEntry } from "@/server/admin.functions"
 
+const KINDS = { image: "Image", video: "Video", audio: "Audio" } as const
+const ORDER = Object.keys(KINDS) as MediaModality[]
+
+const search = z.object({
+  provider: z.enum(providers.map((provider) => provider.id)).optional(),
+  kind: z.enum(ORDER).optional(),
+})
+
 export const Route = createFileRoute("/_app/models")({
+  validateSearch: search,
   loader: () => modelsPage(),
   head: () => ({ meta: [{ title: "Models" }] }),
   component: Models,
 })
 
-const KINDS = { image: "Image", video: "Video", audio: "Audio" } as const
-const ORDER = Object.keys(KINDS)
-
 /*
- * One table, grouped by provider: a provider's switch sits on its group's header row, in the same
- * column as its models' switches, so what it turns off is what sits under it. The row keeps what
- * is compared or switched (name, kind, price in USD, on); settings, inputs and the provider's own
- * price list open under the row.
+ * Cards grouped by provider, whose own switch heads its group: what it turns off is what sits
+ * under it. A card keeps what is compared or switched (name, inputs, kind, price in USD, on); the
+ * rest opens in a sheet.
  */
 function Models() {
   const data = Route.useLoaderData()
+  const { provider: only, kind } = Route.useSearch()
+  const navigate = Route.useNavigate()
   const offModels = new Set(data.offModels)
   const offProviders = new Set<string>(data.offProviders)
   const keyless = new Set<string>(data.keyless)
-  const [open, setOpen] = useState<string | null>(null)
 
   return (
     <>
       <PageHeader crumbs={[{ label: "Models" }]} />
-      <div className="p-4 lg:p-6">
-        {/* Fixed columns: opening a row's details must not move the columns being compared. */}
-        <Table className="table-fixed">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Model</TableHead>
-              {/* Zero-width below sm rather than hidden, so every row keeps four cells and colSpan holds. */}
-              <TableHead className="w-0 px-0 sm:w-24 sm:px-2">
-                <span className="sr-only sm:not-sr-only">Kind</span>
-              </TableHead>
-              <TableHead className="w-32 text-right sm:w-56">Price (USD)</TableHead>
-              <TableHead className="w-16">On</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {providers.map((provider) => (
-              <ProviderRows
-                key={provider.id}
-                provider={provider}
-                providerOff={offProviders.has(provider.id)}
-                keyless={keyless.has(provider.id)}
-                offModels={offModels}
-                open={open}
-                onToggle={(id) => setOpen((current) => (current === id ? null : id))}
-              />
-            ))}
-          </TableBody>
-        </Table>
+      <div className="flex flex-col gap-8 p-4 lg:p-6">
+        <div className="flex flex-wrap gap-x-8 gap-y-2">
+          <Filter
+            label="Provider"
+            all="All providers"
+            options={providers.map(({ id, name }) => [id, name])}
+            value={only}
+            onChange={(provider) => navigate({ search: (prev) => ({ ...prev, provider }) })}
+          />
+          <Filter
+            label="Kind"
+            all="All kinds"
+            options={ORDER.map((id) => [id, KINDS[id]])}
+            value={kind}
+            onChange={(next) => navigate({ search: (prev) => ({ ...prev, kind: next }) })}
+          />
+        </div>
+        {providers
+          .filter((provider) => !only || provider.id === only)
+          .map((provider) => (
+            <ProviderModels
+              key={provider.id}
+              provider={provider}
+              kind={kind}
+              providerOff={offProviders.has(provider.id)}
+              keyless={keyless.has(provider.id)}
+              offModels={offModels}
+            />
+          ))}
       </div>
     </>
   )
 }
 
-function ProviderRows({
+const ALL = "all"
+
+/** One choice among a few, all in view. Pressing the chosen one again clears it. */
+function Filter<T extends MediaModality | ProviderId>({
+  label,
+  all,
+  options,
+  value,
+  onChange,
+}: {
+  label: string
+  all: string
+  options: [T, string][]
+  value: T | undefined
+  onChange: (value: T | undefined) => void
+}) {
+  return (
+    <ToggleGroup
+      aria-label={label}
+      spacing={1}
+      value={[value ?? ALL]}
+      onValueChange={([next]: string[]) => onChange(options.find(([id]) => id === next)?.[0])}
+    >
+      <ToggleGroupItem value={ALL}>{all}</ToggleGroupItem>
+      {options.map(([id, name]) => (
+        <ToggleGroupItem key={id} value={id}>
+          {name}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
+}
+
+function ProviderModels({
   provider,
+  kind,
   providerOff,
   keyless,
   offModels,
-  open,
-  onToggle,
 }: {
   provider: Provider
+  kind: MediaModality | undefined
   providerOff: boolean
   keyless: boolean
   offModels: Set<string>
-  open: string | null
-  onToggle: (id: string) => void
 }) {
   const own = models
-    .filter((model) => model.provider === provider.id)
+    .filter((model) => model.provider === provider.id && (!kind || model.modality === kind))
     .sort((a, b) => ORDER.indexOf(a.modality) - ORDER.indexOf(b.modality))
+  if (!own.length) return null
   return (
-    <>
-      <TableRow>
-        <TableCell className="pt-8 whitespace-normal">
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="font-medium">{provider.name}</span>
-            {/* One note at a time: an off provider needs no key warning until it is back on. */}
-            {keyless && !providerOff && (
-              <span className="inline-flex items-start gap-2 text-warning">
-                <span className="mt-2 size-1.5 shrink-0 rounded-full bg-warning" aria-hidden />
-                No API key. Set {provider.keyEnv}.
-              </span>
-            )}
-            {providerOff && (
-              <span className="text-muted-foreground">Off. Clients can't use its models.</span>
+    <section className="flex flex-col gap-4">
+      <div className="flex items-center gap-4 text-sm">
+        <h2 className="text-base font-semibold">{provider.name}</h2>
+        {/* One note at a time: an off provider needs no key warning until it is back on. */}
+        {keyless && !providerOff && (
+          <span className="inline-flex items-start gap-2 text-warning">
+            <span className="mt-2 size-1.5 shrink-0 rounded-full bg-warning" aria-hidden />
+            No API key. Set {provider.keyEnv}.
+          </span>
+        )}
+        {providerOff && (
+          <span className="text-muted-foreground">Off. Clients can't use its models.</span>
+        )}
+        {/* Padded like a card, so it lines up with the switches below it. */}
+        <span className="ml-auto pr-4">
+          <EntrySwitch kind="provider" id={provider.id} name={provider.name} on={!providerOff} />
+        </span>
+      </div>
+      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {own.map((model) => (
+          <li key={model.id}>
+            <ModelCard model={model} on={!offModels.has(model.id)} held={providerOff} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** The name opens the details, and its hit area is the whole card. The switch sits above it. */
+function ModelCard({ model, on, held }: { model: MediaModel; on: boolean; held: boolean }) {
+  return (
+    <Sheet>
+      <Card className="relative h-full">
+        <CardHeader>
+          <CardTitle>
+            <SheetTrigger
+              render={
+                <button
+                  type="button"
+                  className="text-left outline-none group-hover/card:underline after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
+                >
+                  {model.name}
+                </button>
+              }
+            />
+          </CardTitle>
+          <CardDescription className="first-letter:uppercase">
+            {inputsOf(model).join(", ") || "A prompt only"}
+          </CardDescription>
+          <CardAction className="relative z-10">
+            <EntrySwitch kind="model" id={model.id} name={model.name} on={on} held={held} />
+          </CardAction>
+        </CardHeader>
+        <CardContent className="mt-auto flex items-baseline justify-between gap-4">
+          <span className="flex gap-4 text-muted-foreground">
+            {KINDS[model.modality]}
+            {model.guide && (
+              <Link
+                to="/models/$modelId/guide"
+                params={{ modelId: model.id }}
+                className="relative z-10 text-primary hover:underline"
+              >
+                Prompt guide
+              </Link>
             )}
           </span>
-        </TableCell>
-        {/* The same cells as a model row, so the switch lands in the On column at every width. */}
-        <TableCell className="px-0 sm:px-2" />
-        <TableCell />
-        <TableCell className="pt-8">
-          <EntrySwitch kind="provider" id={provider.id} name={provider.name} on={!providerOff} />
-        </TableCell>
-      </TableRow>
-      {own.map((model) => (
-        <Fragment key={model.id}>
-          <TableRow>
-            <TableCell className="whitespace-normal">
-              {/* The name opens the row's details: settings, inputs and the provider's prices. */}
-              <button
-                type="button"
-                aria-expanded={open === model.id}
-                aria-controls={`details-${model.id}`}
-                onClick={() => onToggle(model.id)}
-                className="inline-flex items-center gap-1 rounded-sm text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                {model.name}
-                <ChevronDownIcon
-                  aria-hidden
-                  className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none in-aria-expanded:rotate-180"
-                />
-              </button>
-              {/* Too long to read at phone width; there it opens with the details instead. */}
-              <span className="hidden items-center gap-1 sm:flex">
-                <ModelId model={model} />
-              </span>
-            </TableCell>
-            <TableCell className="px-0 sm:px-2">
-              <span className="sr-only sm:not-sr-only">{KINDS[model.modality]}</span>
-            </TableCell>
-            <TableCell className="text-right whitespace-normal tabular-nums">
-              {priceLine(model)}
-            </TableCell>
-            <TableCell>
-              <EntrySwitch
-                kind="model"
-                id={model.id}
-                name={model.name}
-                on={!offModels.has(model.id)}
-                held={providerOff}
-              />
-            </TableCell>
-          </TableRow>
-          {open === model.id && (
-            <TableRow id={`details-${model.id}`}>
-              <TableCell colSpan={4} className="whitespace-normal">
-                <Details model={model} />
-              </TableCell>
-            </TableRow>
-          )}
-        </Fragment>
-      ))}
-    </>
+          <span className="text-right tabular-nums">{priceLine(model)}</span>
+        </CardContent>
+      </Card>
+      <SheetContent className="overflow-y-auto">
+        <SheetHeader>
+          <SheetTitle>{model.name}</SheetTitle>
+          <SheetDescription>
+            {KINDS[model.modality]}, {priceLine(model)}
+          </SheetDescription>
+        </SheetHeader>
+        <Details model={model} />
+      </SheetContent>
+    </Sheet>
   )
 }
 
@@ -191,6 +247,9 @@ function ProviderRows({
 function priceLine(model: MediaModel) {
   const defaults = defaultsOf(model.params)
   const rates = model.price?.rates
+  // The model picks the length, so there is no run to quote.
+  if (model.price?.per === "minute" && rates && !("by" in rates))
+    return <span className="whitespace-nowrap">{dollars(usdOf(rates))} / min</span>
   const key =
     (rates && "by" in rates && rates.by) || (model.modality === "video" ? "resolution" : "quality")
   const spec = model.params[key]
@@ -218,88 +277,69 @@ function priceLine(model: MediaModel) {
 
 const UNIT = { image: "image", video: "s", audio: "track" } as const
 
-/** The id clients pass as `model`, with a copy button. */
-function ModelId({ model }: { model: MediaModel }) {
-  return (
-    <>
-      <span className="font-mono text-xs text-muted-foreground">{model.id}</span>
-      <CopyButton text={model.id} label={`Copy ${model.name} id`} />
-    </>
-  )
-}
-
 /** Two significant digits under a dollar: one image costs cents, and the range has to fit a row. */
 const dollars = (value: number) =>
   value >= 1 ? `$${value.toFixed(2)}` : `$${Number(value.toPrecision(2))}`
 
 const CAPABILITIES: Record<string, string> = {
-  "image-edit": "Edits an image",
-  "multi-reference": "Several references",
-  "mask-edit": "Mask",
-  "sequential-images": "Image series",
-  "first-frame": "First frame",
-  "first-last-frame": "First and last frame",
-  "reference-to-video": "Reference media",
-  "layer-decomposition": "Splits into layers",
-  "video-edit": "Edits a video",
-  "video-extend": "Extends a video",
-  "web-search": "Web search",
+  "image-edit": "edits an image",
+  "multi-reference": "several references",
+  "mask-edit": "mask",
+  "sequential-images": "image series",
+  "first-frame": "first frame",
+  "first-last-frame": "first and last frame",
+  "reference-to-video": "reference media",
+  "reference-to-audio": "reference media",
+  "layer-decomposition": "splits into layers",
+  "video-edit": "edits a video",
+  "video-extend": "extends a video",
+  "web-search": "web search",
 }
 
-/** What opens under a row: the settings, what it takes besides a prompt, and the provider's own prices. */
+/** What a model takes besides a prompt. */
+const inputsOf = (model: MediaModel) =>
+  model.capabilities
+    .filter((capability) => !capability.startsWith("text-to-"))
+    .map((capability) => CAPABILITIES[capability] ?? capability)
+
+/** What a card leaves out: the id clients pass as `model`, the settings and the provider's own prices. */
 function Details({ model }: { model: MediaModel }) {
-  const inputs = model.capabilities.filter((capability) => !capability.startsWith("text-to-"))
+  const controls = controlsOf(model.params)
   return (
-    <motion.div
-      initial={{ opacity: 0, y: -4 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="grid gap-6 pt-2 pb-4 sm:grid-cols-3"
-    >
-      <p className="flex items-center gap-1 sm:hidden">
-        <ModelId model={model} />
+    <div className="flex flex-col gap-8 px-4 pb-4">
+      <p className="flex items-center gap-1">
+        <span className="min-w-0 font-mono text-xs break-all text-muted-foreground">
+          {model.id}
+        </span>
+        <CopyButton text={model.id} label={`Copy ${model.name} id`} />
       </p>
-      <section className="flex flex-col gap-2">
-        <h3 className="text-sm font-medium">Settings</h3>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-          {controlsOf(model.params).map((control) => (
-            <Fragment key={control.key}>
-              <dt>{control.label}</dt>
-              <dd>
-                {"options" in control
-                  ? (control.options as readonly string[]).join(", ")
-                  : "min" in control
-                    ? `${control.min} to ${control.max}${control.unit ?? ""}`
-                    : "On or off"}
-              </dd>
-            </Fragment>
-          ))}
-        </dl>
-      </section>
-      <section className="flex flex-col gap-2">
-        <h3 className="text-sm font-medium">Takes</h3>
-        {inputs.length ? (
-          <ul className="flex flex-col gap-1">
-            {inputs.map((capability) => (
-              <li key={capability}>{CAPABILITIES[capability] ?? capability}</li>
+      {controls.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h3 className="font-medium">Settings</h3>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+            {controls.map((control) => (
+              <Fragment key={control.key}>
+                <dt className="text-muted-foreground">{control.label}</dt>
+                <dd>
+                  {"options" in control
+                    ? (control.options as readonly string[]).join(", ")
+                    : "min" in control
+                      ? `${control.min} to ${control.max}${control.unit ?? ""}`
+                      : "On or off"}
+                </dd>
+              </Fragment>
             ))}
-          </ul>
-        ) : (
-          <p className="text-muted-foreground">A prompt only</p>
-        )}
-      </section>
+          </dl>
+        </section>
+      )}
       <section className="flex flex-col gap-2">
-        <h3 className="text-sm font-medium">List price</h3>
+        <h3 className="font-medium">List price</h3>
         <ListPrice model={model} />
       </section>
-      {/* Acts on the whole model, so it closes the details rather than sitting under one part. */}
-      <Link
-        to="/tasks"
-        search={{ model: model.id }}
-        className="text-primary hover:underline sm:col-span-3"
-      >
+      <Link to="/tasks" search={{ model: model.id }} className="text-primary hover:underline">
         View its generations
       </Link>
-    </motion.div>
+    </div>
   )
 }
 
@@ -307,6 +347,7 @@ const UNITS = {
   output: "output",
   call: "task",
   second: "second",
+  minute: "minute",
   "million-tokens": "1M tokens",
 } as const
 
@@ -326,7 +367,7 @@ function ListPrice({ model }: { model: MediaModel }) {
       ))
     ) : (
       <Fragment key={note ?? "all"}>
-        <dt>{note ?? "Any"}</dt>
+        <dt className="first-letter:uppercase">{note ?? "Any"}</dt>
         <dd className="tabular-nums">{one(rates)}</dd>
       </Fragment>
     )
@@ -369,6 +410,16 @@ function EntrySwitch({
   const [pending, setPending] = useState<boolean | null>(null)
   return (
     <span className="inline-flex items-center gap-2">
+      {/* The quiet dot DESIGN.md asks of a toggle: shown until the save is confirmed. Its slot is
+          always there, left of the switch, so nothing shifts and the switches line up at the edge. */}
+      <span
+        aria-hidden
+        className={
+          pending === null
+            ? "invisible size-1.5 rounded-full"
+            : "size-1.5 rounded-full bg-muted-foreground motion-safe:animate-pulse"
+        }
+      />
       <Switch
         checked={pending ?? on}
         disabled={held || pending !== null}
@@ -384,16 +435,6 @@ function EntrySwitch({
             setPending(null)
           }
         }}
-      />
-      {/* The quiet dot DESIGN.md asks of a toggle: shown until the save is confirmed. The slot is
-          always there, so the column never shifts. */}
-      <span
-        aria-hidden
-        className={
-          pending === null
-            ? "invisible size-1.5 rounded-full"
-            : "size-1.5 rounded-full bg-muted-foreground motion-safe:animate-pulse"
-        }
       />
     </span>
   )

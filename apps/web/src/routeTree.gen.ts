@@ -22,6 +22,7 @@ import { Route as AppTasksRouteRouteImport } from './routes/_app/tasks/route'
 import { Route as FFileRouteImport } from './routes/f/$file'
 import { Route as AppTasksTaskIdRouteImport } from './routes/_app/tasks/$taskId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as AppModelsModelIdGuideRouteImport } from './routes/_app/models_.$modelId.guide'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -87,6 +88,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppModelsModelIdGuideRoute = AppModelsModelIdGuideRouteImport.update({
+  id: '/models_/$modelId/guide',
+  path: '/models/$modelId/guide',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/f/$file': typeof FFileRoute
   '/tasks/$taskId': typeof AppTasksTaskIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/models/$modelId/guide': typeof AppModelsModelIdGuideRoute
 }
 export interface FileRoutesByTo {
   '/consent': typeof ConsentRoute
@@ -115,6 +122,7 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/tasks/$taskId': typeof AppTasksTaskIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/models/$modelId/guide': typeof AppModelsModelIdGuideRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -131,6 +139,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/tasks/$taskId': typeof AppTasksTaskIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/_app/models_/$modelId/guide': typeof AppModelsModelIdGuideRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -147,6 +156,7 @@ export interface FileRouteTypes {
     | '/f/$file'
     | '/tasks/$taskId'
     | '/api/auth/$'
+    | '/models/$modelId/guide'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/consent'
@@ -161,6 +171,7 @@ export interface FileRouteTypes {
     | '/'
     | '/tasks/$taskId'
     | '/api/auth/$'
+    | '/models/$modelId/guide'
   id:
     | '__root__'
     | '/_app'
@@ -176,6 +187,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/tasks/$taskId'
     | '/api/auth/$'
+    | '/_app/models_/$modelId/guide'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -281,6 +293,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/models_/$modelId/guide': {
+      id: '/_app/models_/$modelId/guide'
+      path: '/models/$modelId/guide'
+      fullPath: '/models/$modelId/guide'
+      preLoaderRoute: typeof AppModelsModelIdGuideRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -302,6 +321,7 @@ interface AppRouteChildren {
   AppCostsRoute: typeof AppCostsRoute
   AppModelsRoute: typeof AppModelsRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppModelsModelIdGuideRoute: typeof AppModelsModelIdGuideRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -310,6 +330,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCostsRoute: AppCostsRoute,
   AppModelsRoute: AppModelsRoute,
   AppIndexRoute: AppIndexRoute,
+  AppModelsModelIdGuideRoute: AppModelsModelIdGuideRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
