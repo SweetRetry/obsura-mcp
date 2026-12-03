@@ -9,15 +9,16 @@ import { type Price, providers } from "@workspace/model-providers"
 import { createServerFn } from "@tanstack/react-start"
 import { getRequest } from "@tanstack/react-start/server"
 import env from "@env"
-import { and, db, desc, eq, isNull, max, sql } from "void/db"
+import { and, db, desc, eq, isNull, max, sql, sum } from "void/db"
 import { z } from "zod"
 
 import { getAuth } from "./auth/auth.server"
 import { signedIn } from "./auth/session.functions"
+import { toolsOf } from "./mcp.server"
 import { outputIdOf } from "./generation/runs.server"
 import { advanceTask, taskOf } from "./generation/tasks.server"
 import { offOf, setSwitch } from "./generation/switches.server"
-import { costReport, countTasks, dailySpend, listTasks, taskView } from "./generation/views.server"
+import { costReport, countTasks, listTasks, taskView } from "./generation/views.server"
 
 /*
  * The admin pages' server functions. Every one but `currentUser` runs behind `signedIn`, so it
@@ -26,7 +27,7 @@ import { costReport, countTasks, dailySpend, listTasks, taskView } from "./gener
 
 const OPEN = new Set(["queued", "running", "confirming"])
 const days = z.number().int().min(1).max(366)
-const sinceOf = (n: number) => new Date(Date.now() - n * 86_400_000)
+const DAY = 86_400_000
 const view = (row: Parameters<typeof taskView>[0]) => taskView(row, env.BETTER_AUTH_URL)
 
 /** Polls open tasks once, so a page shows fresh states without waiting for the cron. */
@@ -43,8 +44,6 @@ export const currentUser = createServerFn().handler(async () => {
 })
 
 const PAGE = 25
-/** 53 weeks: the heatmap's full grid, whatever weekday today is. */
-const HEATMAP_DAYS = 53 * 7
 
 export const tasksPage = createServerFn()
   .middleware([signedIn])
@@ -130,11 +129,22 @@ export const costsPage = createServerFn()
   .middleware([signedIn])
   .validator(z.object({ days }))
   .handler(async ({ context, data }) => {
-    // The heatmap's year ends on today in UTC, the zone the report's days are counted in.
-    const today = new Date().toISOString().slice(0, 10)
+    // A range of days is whole UTC days ending today, so its total is the sum of its bars.
+    // One day is the last 24 hours, which has no bars.
+    const now = Date.now()
+    const bars = data.days === 1 ? 0 : data.days
+    const since = new Date(bars === 0 ? now - DAY : (Math.floor(now / DAY) - bars + 1) * DAY)
+    const { basis, totals, byModel, byDay } = await costReport(context.user.id, { since })
+    const active = new Map(byDay.map((row) => [row.day, row]))
     return {
-      report: await costReport(context.user.id, { since: sinceOf(data.days) }),
-      year: { end: today, days: await dailySpend(context.user.id, sinceOf(HEATMAP_DAYS)) },
+      basis,
+      totals,
+      byModel,
+      byDay: Array.from({ length: bars }, (_, index) => {
+        const day = new Date(since.getTime() + index * DAY).toISOString().slice(0, 10)
+        const row = active.get(day)
+        return { day, costUsd: row?.costUsd ?? 0, tasks: row?.tasks ?? 0 }
+      }),
     }
   })
 
@@ -165,7 +175,7 @@ export const switchEntry = createServerFn({ method: "POST" })
     return { ok: true }
   })
 
-/** The MCP URL, and every client the admin has authorized, with its last task. */
+/** The MCP URL, the tools it offers, and every client the admin has authorized, with its last task and its cost to date. */
 export const connection = createServerFn()
   .middleware([signedIn])
   .handler(async ({ context }) => {
@@ -186,6 +196,7 @@ export const connection = createServerFn()
         clientId: generationTask.clientId,
         lastUsed: max(generationTask.createdAt),
         tasks: sql<number>`count(*)`,
+        costUsd: sum(generationTask.costUsd).mapWith(Number),
       })
       .from(generationTask)
       .where(eq(generationTask.userId, context.user.id))
@@ -193,12 +204,14 @@ export const connection = createServerFn()
     const byClient = new Map(usage.map((row) => [row.clientId, row]))
     return {
       mcpUrl: `${env.BETTER_AUTH_URL}/mcp`,
+      tools: await toolsOf({ userId: context.user.id, clientId: null }),
       clients: clients.map((client) => ({
         ...client,
         registeredAt: client.registeredAt?.toISOString() ?? null,
         consentedAt: client.consentedAt?.toISOString() ?? null,
         lastUsed: byClient.get(client.clientId)?.lastUsed?.toISOString() ?? null,
         tasks: byClient.get(client.clientId)?.tasks ?? 0,
+        costUsd: byClient.get(client.clientId)?.costUsd ?? 0,
       })),
     }
   })

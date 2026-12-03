@@ -8,6 +8,7 @@ import {
 } from "@workspace/model-providers"
 import {
   type ClientCapabilities,
+  createMcpHandler,
   inputRequired,
   inputResponse,
   McpServer,
@@ -172,7 +173,10 @@ type Checked = { model: MediaModel; runs: number; quote: Quote }
 
 /** What the user is asked before a batch is recorded: per task the model, the runs and the quote, then the total. */
 function confirmation(batch: Checked[]) {
-  const usd = (quote: Quote) => (quote.usd === null ? "price unknown" : `$${+quote.usd.toFixed(4)}`)
+  const usd = ({ usd, price }: Quote) => {
+    if (usd !== null) return `$${+usd.toFixed(4)}`
+    return price ? `${price.amount} ${price.currency} per ${price.per}` : "price unknown"
+  }
   const line = ({ model, runs, quote }: Checked) =>
     `${model.name} (${model.modality}), ${runs} ${runs === 1 ? "run" : "runs"}, ${usd(quote)}`
   if (batch.length === 1) return `Generate ${line(batch[0]!)} at list price?`
@@ -557,3 +561,26 @@ export function mcpServer(caller: Caller) {
 
   return server
 }
+
+/** The tools as a client lists them, so a page that describes them cannot drift from them. */
+export async function toolsOf(caller: Caller) {
+  const response = await createMcpHandler(() => mcpServer(caller)).fetch(
+    new Request(`${env.BETTER_AUTH_URL}/mcp`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    })
+  )
+  // A request without the 2026 envelope is answered as an event stream holding the one result.
+  const data = /^data: (\{.*)$/m.exec(await response.text())?.[1]
+  return toolList.parse(JSON.parse(data ?? "null")).result.tools
+}
+
+const toolList = z.object({
+  result: z.object({
+    tools: z.array(z.object({ name: z.string(), title: z.string(), description: z.string() })),
+  }),
+})

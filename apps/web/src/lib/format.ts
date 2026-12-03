@@ -6,6 +6,11 @@ export const usd = (value: number | null | undefined) =>
     ? "—"
     : `$${value.toFixed(value !== 0 && Math.abs(value) < 1 ? 4 : 2)}`
 
+const cents = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
+
+/** A sum over many tasks, to the cent. One task's price goes through `usd`. */
+export const spend = (value: number) => (value > 0 && value < 0.01 ? "<$0.01" : cents.format(value))
+
 /** The pages are in English, so dates are too, whatever the browser locale. */
 const LOCALE = "en-US"
 
@@ -35,6 +40,8 @@ export const dateTime = (iso: string, timeZone?: string) =>
   new Date(iso).toLocaleString(LOCALE, { timeZone, timeZoneName: timeZone ? "short" : undefined })
 
 export const runs = (n: number) => `${n} ${n === 1 ? "run" : "runs"}`
+
+export const generations = (n: number) => `${n} ${n === 1 ? "generation" : "generations"}`
 
 /** A model's display name from the catalog; an id that left the catalog shows as itself. */
 export const modelName = (id: string) => modelOf(id)?.name ?? id

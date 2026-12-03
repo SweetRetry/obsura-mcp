@@ -1,4 +1,5 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router"
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router"
+import { models } from "@workspace/model-providers"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,7 +27,7 @@ import { toast } from "sonner"
 
 import { CopyButton } from "@/components/app/copy-button"
 import { PageHeader } from "@/components/app/page-header"
-import { ago } from "@/lib/format"
+import { ago, spend } from "@/lib/format"
 import { connection, revokeClient } from "@/server/admin.functions"
 
 export const Route = createFileRoute("/_app/connect")({
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/_app/connect")({
 })
 
 function Connect() {
-  const { mcpUrl, clients } = Route.useLoaderData()
+  const { mcpUrl, tools, clients } = Route.useLoaderData()
   const command = `claude mcp add --transport http --scope user obscura ${mcpUrl}`
 
   return (
@@ -66,9 +67,10 @@ function Connect() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Client</TableHead>
-                  <TableHead>Authorized</TableHead>
+                  <TableHead className="hidden sm:table-cell">Authorized</TableHead>
                   <TableHead>Last used</TableHead>
                   <TableHead className="text-right">Generations</TableHead>
+                  <TableHead className="text-right">Cost</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
@@ -81,9 +83,14 @@ function Connect() {
                         {client.clientId.slice(0, 12)}
                       </span>
                     </TableCell>
-                    <TableCell>{client.consentedAt ? ago(client.consentedAt) : "—"}</TableCell>
+                    <TableCell className="hidden sm:table-cell">
+                      {client.consentedAt ? ago(client.consentedAt) : "—"}
+                    </TableCell>
                     <TableCell>{client.lastUsed ? ago(client.lastUsed) : "Never"}</TableCell>
                     <TableCell className="text-right tabular-nums">{client.tasks}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {spend(client.costUsd)}
+                    </TableCell>
                     <TableCell className="text-right">
                       {client.disabled ? (
                         <span className="text-sm text-muted-foreground">Revoked</span>
@@ -96,6 +103,51 @@ function Connect() {
               </TableBody>
             </Table>
           )}
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-base font-semibold">Prompt guides</h2>
+            <p className="text-sm text-muted-foreground">
+              Some models take their syntax in the prompt. Claude reads the model's guide before it
+              writes one.
+            </p>
+          </div>
+          <ul className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+            {models
+              .filter((model) => model.guide)
+              .map((model) => (
+                <li key={model.id}>
+                  <Link
+                    to="/models/$modelId/guide"
+                    params={{ modelId: model.id }}
+                    className="text-primary hover:underline"
+                  >
+                    {model.name}
+                  </Link>
+                </li>
+              ))}
+          </ul>
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="text-base font-semibold">Tools</h2>
+            <p className="text-sm text-muted-foreground">
+              What a connected client can call, in the words it reads.
+            </p>
+          </div>
+          <dl className="flex flex-col gap-6 text-sm">
+            {tools.map((tool) => (
+              <div key={tool.name} className="grid gap-x-8 gap-y-1 sm:grid-cols-[10rem_1fr]">
+                <dt>
+                  <span className="font-medium">{tool.title}</span>
+                  <span className="block font-mono text-xs text-muted-foreground">{tool.name}</span>
+                </dt>
+                <dd className="text-muted-foreground">{tool.description}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
       </div>
     </>
