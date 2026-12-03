@@ -1,14 +1,15 @@
 import { mediaOf, type Reference } from "./input"
 import type { MediaModel } from "./model"
 import { type ChoiceKey, defaultsOf, type Params } from "./params"
+import type { Usage } from "./result"
 
 /*
  * What a run costs at the catalog's list prices. These are estimates from published prices, not the
- * provider's invoice: only token-priced models report what they billed.
+ * provider's invoice: only models priced by the token or the minute report what they billed.
  */
 
-/** What a rate bills: one delivered file, one run (a request), one second of output, or a million tokens. */
-export type PriceUnit = "output" | "call" | "second" | "million-tokens"
+/** What a rate bills: one delivered file, one run (a request), one second or minute of output, or a million tokens. */
+export type PriceUnit = "output" | "call" | "second" | "minute" | "million-tokens"
 
 /** An amount in the currency the provider bills. Not converted when authored. */
 export type Rate = { amount: number; currency: "CNY" | "USD" }
@@ -28,7 +29,7 @@ export type Pricing = {
   /** What each reference image a run sends costs, on top (Seedream 5.5). */
   referenceImage?: Rate
 } & (
-  | { per: "output" | "call" | "second" }
+  | { per: "output" | "call" | "second" | "minute" }
   | { per: "million-tokens"; tokensOf: (params: Partial<Params>) => number | null }
 )
 
@@ -105,6 +106,9 @@ function runUsd(model: MediaModel, params: Partial<Params>, inputs: Inputs): num
       return usdOf(price) + references
     case "second":
       return params.duration === undefined ? null : usdOf(price, params.duration) + references
+    // The model picks the length, so only a delivered run has a price.
+    case "minute":
+      return null
     case "million-tokens": {
       // The input video's seconds are billed too, and the catalog cannot know them.
       if (inputs.videoIn) return null
@@ -128,14 +132,14 @@ export function quoteOf(
 }
 
 /**
- * What the delivered runs cost: the tokens the provider reported, each delivered file for a price by
+ * What the delivered runs cost: the tokens or seconds the provider reported, each delivered file for a price by
  * the file (or by tokens estimated per file), or else the run price for each. Undelivered runs cost
  * nothing here; lost runs are counted apart.
  */
 export function costOf(
   model: MediaModel,
   params: Partial<Params>,
-  delivered: { runs: number; outputs: number; tokens?: number },
+  delivered: { runs: number; outputs: number } & Usage,
   inputs = NO_INPUTS
 ): number | null {
   if (delivered.runs === 0) return 0
@@ -150,6 +154,8 @@ export function costOf(
     const each = tokensUsd(model, params, price)
     return each === null ? null : each * delivered.outputs + references
   }
+  if (price.per === "minute" && delivered.seconds !== undefined)
+    return usdOf(price, delivered.seconds / 60) + references
   if (price.per === "output") return usdOf(price, delivered.outputs) + references
   const run = runUsd(model, params, inputs)
   return run === null ? null : run * delivered.runs

@@ -35,6 +35,7 @@ function capabilitiesFor(model: MediaModel, reference: Reference, guides: number
   if (reference.role === "mask") return ["mask-edit"]
   if (reference.role === "first-frame") return ["first-frame"]
   if (reference.role === "last-frame") return ["first-last-frame"]
+  if (model.modality === "audio") return ["reference-to-audio"]
   if (model.modality === "video") {
     return mediaOf(reference) === "video"
       ? ["reference-to-video", "video-edit", "video-extend"]

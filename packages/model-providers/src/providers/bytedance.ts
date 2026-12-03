@@ -1,3 +1,4 @@
+import seedAudioGuide from "../guides/seed-audio.md?raw"
 import type { MediaModel } from "../lib/model"
 import { ASPECT_RATIOS, type Params, type ParamSpec, type Resolution } from "../lib/params"
 import type { Pricing, Rate, Rates } from "../lib/price"
@@ -273,4 +274,19 @@ export const bytedanceModels: MediaModel[] = [
     taskTypes: false,
     // The price page calls it doubao-seedance-2.0-mini.
   }),
+  {
+    id: "doubao-seed-audio-1-5-261128",
+    provider: "bytedance",
+    name: "Seed Audio 1.5",
+    modality: "audio",
+    api: "ark-audio",
+    capabilities: ["text-to-audio", "reference-to-audio"],
+    params: { watermark: { default: false } },
+    maxReferences: 7,
+    guide: seedAudioGuide,
+    price: { per: "minute", rates: cny(1), videoIn: cny(6) },
+    // Docs: https://console.volcengine.com/ark/region:cn-beijing/docs/seed-audio-1-5
+    // Up to 6 audio clips and 1 video, or 1 image alone. Dubbing and stem separation are other tasks
+    // of the same model, with their own inputs and prices, and have no entry.
+  },
 ]

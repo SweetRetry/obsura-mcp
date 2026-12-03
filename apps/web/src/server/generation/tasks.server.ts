@@ -11,6 +11,7 @@ import {
   type Reference,
   type ResolvedInput,
   resolveInput,
+  type Usage,
 } from "@workspace/model-providers"
 import { and, asc, db, eq, inArray } from "void/db"
 import { queues } from "void/queues"
@@ -226,7 +227,10 @@ async function next(task: TaskRow, model: MediaModel, runs: Run[], now: Date) {
 /** Ends a task whose runs all resolved (or whose window closed), with its cost for the audit. */
 async function settle(task: TaskRow, model: MediaModel, runs: Run[], now: Date) {
   const delivered = runs.filter((run) => "stored" in run && run.stored.length)
-  const tokens = delivered.reduce((sum, run) => sum + (("tokens" in run && run.tokens) || 0), 0)
+  const billed = (unit: keyof Usage) =>
+    delivered.reduce((sum, run) => sum + (("stored" in run && run[unit]) || 0), 0)
+  const tokens = billed("tokens")
+  const seconds = billed("seconds")
   const outputs = delivered.reduce((sum, run) => sum + ("stored" in run ? run.stored.length : 0), 0)
   const failures = runs.flatMap((run) =>
     "failed" in run
@@ -247,7 +251,12 @@ async function settle(task: TaskRow, model: MediaModel, runs: Run[], now: Date) 
       costUsd: costOf(
         model,
         task.params as Partial<Params>,
-        { runs: delivered.length, outputs, ...(tokens && { tokens }) },
+        {
+          runs: delivered.length,
+          outputs,
+          ...(tokens && { tokens }),
+          ...(seconds && { seconds }),
+        },
         inputsOf((task.references ?? []) as Reference[])
       ),
       tokens: tokens || null,

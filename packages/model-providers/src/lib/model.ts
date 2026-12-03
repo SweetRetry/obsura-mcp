@@ -25,7 +25,7 @@ export type VideoCapability =
   | "web-search"
 
 /** A working method an audio model supports. */
-export type AudioCapability = "text-to-audio"
+export type AudioCapability = "text-to-audio" | "reference-to-audio"
 
 export type Capability = ImageCapability | VideoCapability | AudioCapability
 
@@ -37,6 +37,7 @@ type Modal =
 
 /** The call shape a generation model is reached through. Each names one adapter in `src/apis/`. */
 export type ApiId =
+  | "ark-audio"
   | "ark-images"
   | "ark-video"
   | "openai-images"

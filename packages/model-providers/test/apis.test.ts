@@ -323,6 +323,46 @@ describe("every provider's answer, one result shape", () => {
   })
 })
 
+describe("Seed Audio on Ark", () => {
+  const audio = model("Seed Audio 1.5")
+
+  it("sends a voice to copy as reference audio", () => {
+    const voice = { role: "reference", url: "https://r/v.mp3", mime: "audio/mpeg" } as const
+    expect(callFor(audio, { prompt: "@音频1：“你好。”", references: [voice] })).toEqual({
+      method: "POST",
+      path: "/contents/generations",
+      body: {
+        kind: "json",
+        value: {
+          model: "doubao-seed-audio-1-5-261128",
+          content: [
+            { type: "text", text: "@音频1：“你好。”" },
+            { type: "audio_url", audio_url: { url: "https://r/v.mp3" }, role: "reference_audio" },
+          ],
+          output_format: "mp3",
+          watermark: false,
+        },
+      },
+    })
+  })
+
+  it("bills the seconds Ark generated, which can exceed the file's length", () => {
+    expect(
+      apiOf(audio).read({
+        content: { audios: [{ url: "https://r/a.mp3" }] },
+        usage: { duration_ms: 24_280, final_duration_ms: 21_845 },
+      })
+    ).toEqual({
+      state: "done",
+      result: {
+        type: "audio",
+        results: [{ asset: { kind: "url", url: "https://r/a.mp3" }, durationMs: 21_845 }],
+        usage: { seconds: 24.28 },
+      },
+    })
+  })
+})
+
 describe("Suno through Tu-zi", () => {
   const suno = model("Suno v6")
   const input = { prompt: "[Verse] hello", references: [], params: {} }

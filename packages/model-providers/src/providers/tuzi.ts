@@ -14,7 +14,11 @@ export const tuzi: Provider = {
   // Docs: https://tuzi-api.apifox.cn/
 }
 
-/** Any `WxH` whose sides divide by 16, so every ratio is offered. */
+/**
+ * Any `WxH` whose sides divide by 16, so every ratio is offered. No `transparent`: Tu-zi ignores
+ * `background: "transparent"` and returns RGB, while a prompt asking for no background returns RGBA
+ * (GPT Image 2 and 2.6 Flare, 2026-12-01).
+ */
 function gptImageParams(quality: readonly Quality[]): ParamSpec {
   return {
     aspectRatio: { options: ASPECT_RATIOS, default: "16:9" },

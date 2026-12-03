@@ -6,7 +6,7 @@
 - **Run.** One provider call inside a task. A task is billed per run; a Midjourney run delivers four outputs.
 - **Output.** A file a run delivered, copied to R2 under `o/<id>` and served at `/f/<id>.<ext>`.
 - **Quote.** The list price of all of a task's runs, computed at submit (`quote_usd`).
-- **Cost.** The list price of the runs that delivered, or the provider's reported tokens times the token price (`cost_usd`). Not an invoice.
+- **Cost.** The list price of the runs that delivered, or the tokens or seconds the provider reported times their price (`cost_usd`). Not an invoice.
 - **Lost run.** A run whose outcome is unknown (timeout, 5xx, worker died). The provider may have billed it; the audit counts it as possibly billed.
 - **Confirming.** A task with a lost run whose provider task may still deliver; it keeps polling for 24 hours.
 - **Admin.** An account signed in with a Google address listed in `ADMIN_EMAILS`. Each admin has its own tasks, costs and MCP clients; the Models switches are shared. MCP clients act for an admin after it consents.

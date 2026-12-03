@@ -56,7 +56,7 @@ export const generationTask = sqliteTable(
     failure: text("failure"),
     /** List price of every run at submit, in USD. Null when the catalog publishes no price. */
     quoteUsd: real("quote_usd"),
-    /** What the delivered runs cost at list price, or by the tokens the provider reported. */
+    /** What the delivered runs cost at list price, or by the tokens or seconds the provider reported. */
     costUsd: real("cost_usd"),
     /** The catalog price the quote and cost were computed from, as it stood at submit. */
     price: text("price", { mode: "json" }).$type<unknown>(),

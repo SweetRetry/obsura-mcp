@@ -93,6 +93,13 @@ describe("price", () => {
     )
   })
 
+  it("costs Seed Audio by the seconds Ark billed, at six times the rate with a video in", () => {
+    const audio = named("Seed Audio 1.5")
+    const delivered = { runs: 1, outputs: 1, seconds: 30 }
+    expect(costOf(audio, {}, delivered)).toBeCloseTo(cny(0.5))
+    expect(costOf(audio, {}, delivered, { images: 0, videoIn: true })).toBeCloseTo(cny(3))
+  })
+
   it("keeps Seedance 2.0 Fast and Mini at their own published rates", () => {
     const rate = (name: string) => priceOf(named(name), { resolution: "720p" })?.amount
     expect([rate("Seedance 2.0 Fast"), rate("Seedance 2.0 Mini")]).toEqual([37, 23])

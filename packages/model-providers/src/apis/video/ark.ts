@@ -3,7 +3,7 @@ import { z } from "zod"
 import { apiModelOf } from "../../lib/model"
 import type { Outcome } from "../../lib/result"
 import { type Adapter, json, unreadable } from "../api"
-import { contentOf } from "./content"
+import { contentOf } from "../content"
 
 const created = z.object({ id: z.string() })
 

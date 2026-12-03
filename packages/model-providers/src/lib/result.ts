@@ -6,14 +6,22 @@ export type Asset = { kind: "url"; url: string } | { kind: "inline"; mime: strin
 /** Where a decomposed layer sits on the source image, and the text it carries when recognized. `box` is `[left, top, right, bottom]` in pixels. */
 export type Layer = { z: number; box: [number, number, number, number]; text?: string }
 
-export type Output = { asset: Asset; width?: number; height?: number; layer?: Layer }
+export type Output = {
+  asset: Asset
+  width?: number
+  height?: number
+  durationMs?: number
+  layer?: Layer
+}
+
+/** What the provider reports it billed: tokens for a token price, seconds of output for a minute price. */
+export type Usage = { tokens?: number; seconds?: number }
 
 /** Every provider's answer in one shape. */
 export type GenerationResult = {
   type: MediaModality
   results: Output[]
-  /** Tokens billed, for token-priced models. */
-  usage?: { tokens: number }
+  usage?: Usage
 }
 
 /** Where a generation stands. A sync provider answers `done` or `failed` at once. An async one answers `pending` with a task to poll. */

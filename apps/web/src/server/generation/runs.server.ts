@@ -1,4 +1,4 @@
-import type { Layer, Output } from "@workspace/model-providers"
+import type { Layer, Output, Usage } from "@workspace/model-providers"
 import { storage } from "void/storage"
 
 import { factsOf, mimeOf } from "./facts"
@@ -23,7 +23,7 @@ type Stored = {
  */
 export type Run =
   | { pending: string; undelivered?: string }
-  | { stored: Stored[]; tokens?: number }
+  | ({ stored: Stored[] } & Usage)
   | { failed: string; billable?: true }
   | { lost: string }
 
@@ -90,7 +90,7 @@ async function store(taskId: string, output: Output): Promise<Stored> {
     bytes: bytes.length,
     width: facts.width ?? output.width,
     height: facts.height ?? output.height,
-    durationMs: facts.durationMs,
+    durationMs: facts.durationMs ?? output.durationMs,
     ...(output.layer && { layer: output.layer }),
   }
 }
@@ -106,7 +106,7 @@ export async function runOf(taskId: string, sent: Sent, providerTask?: string): 
   if (!sent.result.results.length) return { failed: "The provider delivered no file." }
   try {
     const stored = await Promise.all(sent.result.results.map((output) => store(taskId, output)))
-    return { stored, ...(sent.result.usage && { tokens: sent.result.usage.tokens }) }
+    return { stored, ...sent.result.usage }
   } catch (error) {
     return providerTask
       ? { pending: providerTask, undelivered: String(error) }
