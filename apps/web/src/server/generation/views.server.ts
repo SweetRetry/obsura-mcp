@@ -193,18 +193,17 @@ export function summarizeCostRows(rows: CostTotals[]): CostTotals {
   return totals
 }
 
-export async function costReport(userId: string, range: Range) {
-  const [byModel, byDay] = await db.batch([
-    costByModelQuery(userId, range),
-    costByDayQuery(userId, range),
-  ])
+const COST_ROWS = { model: costByModelQuery, day: costByDayQuery }
+
+export async function costReport(userId: string, range: Range, by: keyof typeof COST_ROWS) {
+  const rows = await COST_ROWS[by](userId, range)
   return {
     currency: "USD",
     basis: COST_BASIS,
     since: range.since?.toISOString() ?? null,
     until: range.until?.toISOString() ?? null,
-    totals: summarizeCostRows(byModel),
-    byModel,
-    byDay,
+    totals: summarizeCostRows(rows),
+    by,
+    rows,
   }
 }

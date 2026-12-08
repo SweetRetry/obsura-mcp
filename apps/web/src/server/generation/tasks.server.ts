@@ -2,6 +2,7 @@ import { generationTask } from "@db/schema"
 import {
   costOf,
   inputsOf,
+  maxRunsOf,
   type MediaModel,
   modelOf,
   models,
@@ -31,8 +32,6 @@ const SYNC_LOST_MS = 10 * 60_000
 const CONFIRM_MS = 24 * 3_600_000
 const CONNECTIONS_PER_INVOCATION = 6
 const CRON_CONCURRENCY = 4
-
-const maxRunsOf = (model: MediaModel) => ((model.outputsPerRun ?? 1) > 1 ? 1 : 4)
 
 export const mediaModelOf = (key: string): MediaModel | undefined =>
   modelOf(key) ?? models.find((model) => model.name === key)

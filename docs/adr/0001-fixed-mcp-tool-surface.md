@@ -1,0 +1,22 @@
+# A fixed MCP tool surface; capabilities grow as catalog data
+
+Decided 2026-12-08.
+
+## Context
+
+Every MCP tool's name, description and input schema sit in the client's context for the whole session, and every result is read in full. The catalog will keep growing: more models, more modes, more params. Before this decision `list_models` returned every model's controls and prices (about 9k characters for 19 models), `generate` listed every param key in its schema, and each result repeated its output URLs as resource links.
+
+## Decision
+
+- The tools are seven fixed verbs: `list_models`, `get_model`, `generate`, `get_tasks`, `view_output`, `list_tasks`, `cost_report`. A new model, mode or param never adds a tool or a schema field.
+- A new operation (edit a video, split an image into layers, upscale) is a mode: its own catalog entry, found in `list_models` by capability.
+- Discovery is two-level. `list_models` is a compact index (id, name, modality, capabilities, run price). `get_model` returns model cards on demand: the params as JSON Schema derived from the catalog, reference rules, price and guide. A guide shared by several models is printed once per call.
+- `generate` takes `params` as a plain record. The server checks it against the model's catalog entry, the same data the card is derived from.
+- How to use the tools together lives once in the server's `instructions`, not in every tool description.
+- Results are JSON text only: no `structuredContent` copy, no resource links that repeat output URLs, numbers rounded to 4 places.
+
+## Considered
+
+- **One tool per model or per operation.** Precise schemas, but the tool list grows with the catalog.
+- **Code mode (a search tool plus an execute tool that runs code against an API).** Fits APIs with thousands of operations. Here the operations stay few and the catalog is what grows, so a sandbox buys nothing.
+- **Changing the tool list at runtime (`tools/list_changed`).** Clients cache the list and support varies; the card gives the same precision without it.

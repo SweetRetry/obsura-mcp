@@ -7,6 +7,30 @@ export type Reference = { role: ReferenceRole; url: string; mime: string }
 
 const MEDIA = new Set<string>(["image", "video", "audio"] satisfies MediaModality[])
 
+const FRAME_ROLES = {
+  mask: "mask-edit",
+  "first-frame": "first-frame",
+  "last-frame": "first-last-frame",
+} as const satisfies Record<Exclude<ReferenceRole, "reference">, Capability>
+
+const GUIDE_CAPABILITIES: Capability[] = [
+  "image-edit",
+  "multi-reference",
+  "layer-decomposition",
+  "reference-to-video",
+  "video-edit",
+  "video-extend",
+  "reference-to-audio",
+]
+
+export function rolesOf(model: MediaModel): ReferenceRole[] {
+  const frames = (Object.keys(FRAME_ROLES) as (keyof typeof FRAME_ROLES)[]).filter((role) =>
+    hasCapability(model, FRAME_ROLES[role])
+  )
+  const guided = GUIDE_CAPABILITIES.some((capability) => hasCapability(model, capability))
+  return guided ? ["reference", ...frames] : frames
+}
+
 export const mediaOf = (reference: Reference) => reference.mime.split("/")[0] as MediaModality
 
 export type GenerationInput = {
@@ -26,9 +50,7 @@ export type Issue = { path: string; message: string }
 export type Checked<T> = { ok: true; value: T } | { ok: false; issues: Issue[] }
 
 function capabilitiesFor(model: MediaModel, reference: Reference, guides: number): Capability[] {
-  if (reference.role === "mask") return ["mask-edit"]
-  if (reference.role === "first-frame") return ["first-frame"]
-  if (reference.role === "last-frame") return ["first-last-frame"]
+  if (reference.role !== "reference") return [FRAME_ROLES[reference.role]]
   if (model.modality === "audio") return ["reference-to-audio"]
   if (model.modality === "video") {
     return mediaOf(reference) === "video"

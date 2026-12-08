@@ -65,3 +65,5 @@ export const hasCapability = (model: MediaModel, capability: Capability) =>
   (model.capabilities as readonly Capability[]).includes(capability)
 
 export const apiModelOf = (model: MediaModel) => model.apiModel ?? model.id
+
+export const maxRunsOf = (model: MediaModel) => ((model.outputsPerRun ?? 1) > 1 ? 1 : 4)

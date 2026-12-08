@@ -1,19 +1,13 @@
+import { type MediaModel, models, type Quote } from "@workspace/model-providers"
 import {
-  ASPECT_RATIOS,
-  controlsOf,
-  models,
-  type MediaModel,
-  type Pricing,
-  type Quote,
-} from "@workspace/model-providers"
-import {
+  type CallToolResult,
   type ClientCapabilities,
   inputRequired,
   inputResponse,
   McpServer,
   ProtocolError,
   ProtocolErrorCode,
-  type CallToolResult,
+  ResourceTemplate,
   type ServerContext,
 } from "@modelcontextprotocol/server"
 import { db } from "void/db"
@@ -36,6 +30,7 @@ import {
 } from "./generation/tasks.server"
 import { isOn, offOf, switchedOffQuery, toOff } from "./generation/switches.server"
 import { costReport, listTasks, taskView, type TaskView } from "./generation/views.server"
+import { cardsOf, indexEntryOf, toJson } from "./model-cards"
 
 export type Caller = { userId: string; clientId: string | null }
 
@@ -116,30 +111,18 @@ const taskDetail = (view: TaskView) => ({
   createdAt: view.createdAt,
 })
 
-const jsonText = (value: unknown) => ({ type: "text" as const, text: JSON.stringify(value) })
-
-const rounded = (_: string, field: unknown) =>
-  typeof field === "number" ? +field.toFixed(4) : field
+const json = (value: unknown) => ({ content: [{ type: "text" as const, text: toJson(value) }] })
 
 function batchResult(results: (TaskView | { refused: string })[]) {
   const open = results.flatMap((result) =>
     "id" in result && isOpen(result.state) ? [result.id] : []
   )
-  const body = {
+  return json({
     tasks: results.map((result) => ("id" in result ? taskResult(result) : result)),
     note: open.length
-      ? `Still running. Call get_task with task_ids ${JSON.stringify(open)} and wait_seconds ${MAX_WAIT_S} to collect them.`
+      ? `Still running. Call get_tasks with task_ids ${JSON.stringify(open)} and wait_seconds ${MAX_WAIT_S} to collect them.`
       : undefined,
-  }
-  return {
-    content: [
-      jsonText(body),
-      ...results.flatMap((result, i) =>
-        "id" in result ? outputLinks(result, results.length > 1 ? `task-${i + 1}-` : "") : []
-      ),
-    ],
-    structuredContent: body,
-  }
+  })
 }
 
 const TASKS_EXTENSION = "io.modelcontextprotocol/tasks"
@@ -166,14 +149,6 @@ function mcpTask(batch: TaskRow[]) {
   const result = batchResult(batch.map((task) => taskView(task)))
   return { ...handle, status: "completed" as const, result: { resultType: "complete", ...result } }
 }
-
-const outputLinks = (view: TaskView, prefix = "") =>
-  view.outputs.map((output, index) => ({
-    type: "resource_link" as const,
-    uri: output.url,
-    name: `${prefix}${view.modality}-${index + 1}`,
-    mimeType: output.mime,
-  }))
 
 const refused = (message: string) => ({
   content: [{ type: "text" as const, text: message }],
@@ -206,36 +181,14 @@ function confirmation(batch: Checked[]) {
   ].join("\n")
 }
 
-const params = z
-  .object({
-    aspectRatio: z.enum([...ASPECT_RATIOS, "adaptive"]),
-    resolution: z.string(),
-    quality: z.string(),
-    complexity: z.string(),
-    count: z.number(),
-    duration: z.number(),
-    audio: z.boolean(),
-    lastFrame: z.boolean(),
-    watermark: z.boolean(),
-    transparent: z.boolean(),
-    layers: z.number(),
-    textRecognition: z.boolean(),
-  })
-  .partial()
-  .describe("Controls the model offers; list_models shows each model's options and defaults.")
+const INSTRUCTIONS =
+  "Obsura generates images, video and audio, and logs every task with its cost.\n1. list_models is a compact index of the models that are on: capabilities and runUsd, the list price of one run at default params.\n2. Before the first generate with a model, call get_model for its card: the params schema, reference rules, price and prompt guide. Follow the guide over what you remember about the model. Several models can be read in one call.\n3. generate sends every task the user asked for in one call, up to 6. The user may be asked to confirm the quote. Each run is billed, so keep runs at 1 unless asked for variations.\n4. get_tasks collects tasks still running, which video usually is. view_output shows generated images so you can judge them before refining the prompt.\nAn operation such as editing a video or splitting an image into layers is its own model (a mode): find it in list_models by capability, not as a tool.\nlist_tasks searches earlier tasks; cost_report audits spend at list price."
 
 const reference = z.object({
   url: z.url().describe("A public URL the provider can fetch."),
   role: z.enum(["reference", "first-frame", "last-frame", "mask"]).default("reference"),
-  mime: z.string().describe("e.g. image/png, image/jpeg, video/mp4"),
+  mime: z.string().describe("e.g. image/png, video/mp4, audio/mpeg"),
 })
-
-function priceView(price: Pricing) {
-  const { per, rates, videoIn, referenceImage } = price
-  return { per, rates, videoIn, referenceImage }
-}
-
-const guideUri = (model: MediaModel) => `obsura://guides/${model.id}`
 
 const isoDate = z
   .string()
@@ -243,49 +196,43 @@ const isoDate = z
   .pipe(z.iso.datetime({ offset: true }).or(z.iso.date()))
   .transform((value) => new Date(value))
 
+const modelKey = z.string().describe("A model id or name from list_models.")
+
 const TOOLS = {
   list_models: {
     title: "List models",
-    description: [
-      "Image, video and audio generation models: id, capabilities, controls with their options and defaults,",
-      "and list price. A model with a guide takes its syntax in the prompt: call get_model_guide before",
-      "writing for it, and follow the guide over what you remember about the model.",
-    ].join(" "),
-    inputSchema: z.object({ modality: z.enum(["image", "video", "audio"]).optional() }),
+    description:
+      "Compact index of the generation models that are on. get_model has each one's params, references, price and prompt guide.",
+    inputSchema: z.object({
+      modality: z.enum(["image", "video", "audio"]).optional(),
+      capability: z.string().optional().describe("e.g. image-edit, first-frame, video-edit"),
+    }),
     annotations: { readOnlyHint: true },
   },
-  get_model_guide: {
-    title: "Get model guide",
-    description: [
-      "The prompt-writing guide of a model that list_models marks with a guide: its current version,",
-      "prompt syntax and parameters. Read it before the first generate call for that model.",
-    ].join(" "),
-    inputSchema: z.object({ model: z.string().describe("A model id or name from list_models.") }),
+  get_model: {
+    title: "Get model cards",
+    description:
+      "Model cards: the params JSON Schema, reference rules, runs, price and prompt guide. Read before the first generate with a model.",
+    inputSchema: z.object({ models: z.array(modelKey).min(1).max(MAX_BATCH) }),
     annotations: { readOnlyHint: true },
   },
   generate: {
     title: "Generate media",
     description: [
-      `Generate images, video or audio: 1 to ${MAX_BATCH} tasks in one call, each with its own model,`,
-      "prompt, params and references. Send tasks the user asked for together: a client that can ask",
-      "its user is sent one confirmation with every task's quote, and if any task is invalid nothing",
-      "is recorded. Each run is billed by the provider, so prefer runs=1 unless asked for variations.",
-      "Images usually finish within the call; video returns tasks to collect with get_task.",
-      "Pass a client_key per task to make a retry idempotent.",
+      `Generate 1 to ${MAX_BATCH} tasks in one call, each with its own model, prompt, params and references.`,
+      "If any task is invalid nothing is recorded. A client_key per task makes a retry idempotent.",
       "Returns the tasks in order with their quotes and, once done, public output URLs.",
     ].join(" "),
     inputSchema: z.object({
       tasks: z
         .array(
           z.object({
-            model: z.string().describe("A model id or name from list_models."),
-            prompt: z
-              .string()
-              .default("")
-              .describe(
-                "Required, except by a model whose mode runs without one (layer decomposition)."
-              ),
-            params: params.optional(),
+            model: modelKey,
+            prompt: z.string().default(""),
+            params: z
+              .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+              .optional()
+              .describe("Keys from the params schema of the model's card; the rest take defaults."),
             references: z.array(reference).max(50).optional(),
             runs: z.number().int().min(1).max(4).default(1),
             client_key: z.string().max(200).optional(),
@@ -298,14 +245,15 @@ const TOOLS = {
         .min(0)
         .optional()
         .describe(
-          `How long to wait for the results, at most ${MAX_WAIT_S}. Default ${MAX_WAIT_S} when every task is image or audio, 0 when any is video.`
+          `At most ${MAX_WAIT_S}. Default ${MAX_WAIT_S} when every task is image or audio, 0 when any is video.`
         ),
     }),
+    annotations: { openWorldHint: true },
   },
-  get_task: {
+  get_tasks: {
     title: "Get tasks",
     description:
-      "State, outputs and cost of 1 to 6 generation tasks. Collect a whole batch in one call; wait_seconds blocks until all finish or the time passes.",
+      "State, outputs and cost of a batch of tasks. wait_seconds blocks until all finish or the time passes.",
     inputSchema: z.object({
       task_ids: z.array(z.string()).min(1).max(MAX_BATCH),
       wait_seconds: z.number().min(0).default(0).describe(`At most ${MAX_WAIT_S}.`),
@@ -314,11 +262,8 @@ const TOOLS = {
   },
   view_output: {
     title: "View output",
-    description: [
-      "Look at a task's generated images, scaled to fit 1024px, to judge them before refining",
-      "the prompt. index (1-based, as in the output names) picks one image; without it, all of",
-      "them. Video and audio can't be viewed; open their URLs instead.",
-    ].join(" "),
+    description:
+      "A task's generated images scaled to fit 1024px. index (1-based) picks one; without it, all. Video and audio can't be viewed.",
     inputSchema: z.object({
       task_id: z.string(),
       index: z.number().int().min(1).optional(),
@@ -328,34 +273,40 @@ const TOOLS = {
   list_tasks: {
     title: "Search tasks",
     description:
-      "Search the generation log, newest first. Each task has its state, output URLs, cost and the start of its prompt; detail adds the full prompt, params and references. A next_offset means there are more.",
+      "Search the task log, newest first: state, output URLs, cost and the start of the prompt. detail adds the full prompt, params and references.",
     inputSchema: z.object({
       query: z.string().optional().describe("Words the prompt contains, or a task id."),
-      model: z.string().optional().describe("A model id from list_models."),
-      limit: z.number().int().min(1).max(50).default(10),
-      offset: z.number().int().min(0).default(0),
-      detail: z.boolean().default(false),
+      model: z.string().optional().describe("A model id."),
       state: z
         .enum(["queued", "running", "confirming", "succeeded", "partial", "failed"])
         .optional(),
       since: isoDate.optional(),
       until: isoDate.optional(),
+      limit: z.number().int().min(1).max(50).default(10),
+      offset: z.number().int().min(0).default(0),
+      detail: z.boolean().default(false),
     }),
     annotations: { readOnlyHint: true },
   },
   cost_report: {
     title: "Cost report",
     description:
-      "Cost audit in USD at list price over a date range: totals, per model and per day, with quoted vs delivered cost and runs the provider may have billed without delivering.",
-    inputSchema: z.object({ since: isoDate.optional(), until: isoDate.optional() }),
+      "Spend in USD at list price over a date range: totals and rows per model or per day, quoted against delivered, with runs the provider may have billed without delivering.",
+    inputSchema: z.object({
+      since: isoDate.optional(),
+      until: isoDate.optional(),
+      by: z.enum(["model", "day"]).default("model"),
+    }),
     annotations: { readOnlyHint: true },
   },
 }
 
+const cardUri = (model: MediaModel) => `obsura://models/${encodeURIComponent(model.id)}`
+
 export function mcpServer(caller: Caller) {
   const server = new McpServer(
-    { name: "obsura", version: "0.1.0" },
-    { capabilities: { extensions: { [TASKS_EXTENSION]: {} } } }
+    { name: "obsura", version: "0.2.0" },
+    { capabilities: { extensions: { [TASKS_EXTENSION]: {} } }, instructions: INSTRUCTIONS }
   )
   const takesTasks = () => !!server.server.getClientCapabilities()?.extensions?.[TASKS_EXTENSION]
 
@@ -379,42 +330,50 @@ export function mcpServer(caller: Caller) {
     )
   })
 
-  server.registerTool("list_models", TOOLS.list_models, async ({ modality }) => {
+  const modelsOn = async () => {
     const off = await offOf()
-    const list = models
-      .filter((model) => (!modality || model.modality === modality) && isOn(off, model))
-      .map((model) => ({
-        id: model.id,
-        name: model.name,
-        provider: model.provider,
-        modality: model.modality,
-        capabilities: model.capabilities,
-        controls: controlsOf(model.params).map(({ label: _, widget: __, ...control }) => control),
-        maxReferences: model.maxReferences,
-        outputsPerRun: model.outputsPerRun,
-        guide: model.guide && guideUri(model),
-        price: model.price && priceView(model.price),
-      }))
-    return { content: [{ type: "text", text: JSON.stringify(list) }] }
-  })
-
-  server.registerTool("get_model_guide", TOOLS.get_model_guide, async (input) => {
-    const model = mediaModelOf(input.model)
-    if (!model) return refused(`Unknown model "${input.model}". Call list_models.`)
-    if (!model.guide) return refused(`${model.name} has no guide. Its controls are in list_models.`)
-    return { content: [{ type: "text", text: model.guide }] }
-  })
-
-  for (const model of models) {
-    const { guide } = model
-    if (!guide) continue
-    server.registerResource(
-      `${model.id}-guide`,
-      guideUri(model),
-      { title: `${model.name} prompt guide`, mimeType: "text/markdown" },
-      async (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: guide }] })
-    )
+    return models.filter((model) => isOn(off, model))
   }
+
+  server.registerTool("list_models", TOOLS.list_models, async ({ modality, capability }) => {
+    const on = await modelsOn()
+    return json(
+      on
+        .filter((model) => !modality || model.modality === modality)
+        .filter((model) => !capability || (model.capabilities as string[]).includes(capability))
+        .map(indexEntryOf)
+    )
+  })
+
+  server.registerTool("get_model", TOOLS.get_model, async (input) => {
+    const picked = input.models.map((key) => ({ key, model: mediaModelOf(key) }))
+    const unknown = picked.flatMap(({ key, model }) => (model ? [] : [`"${key}"`]))
+    if (unknown.length) return refused(`Unknown model ${unknown.join(", ")}. Call list_models.`)
+    const cards = cardsOf(picked.map(({ model }) => model!))
+    return { content: cards.map((text) => ({ type: "text" as const, text })) }
+  })
+
+  server.registerResource(
+    "model-card",
+    new ResourceTemplate("obsura://models/{id}", {
+      list: async () => ({
+        resources: (await modelsOn()).map((model) => ({
+          uri: cardUri(model),
+          name: model.id,
+          title: `${model.name} card`,
+          mimeType: "text/markdown",
+        })),
+      }),
+    }),
+    { title: "Model card", mimeType: "text/markdown" },
+    async (uri, { id }) => {
+      const model = mediaModelOf(decodeURIComponent(String(id)))
+      if (!model) throw new ProtocolError(ProtocolErrorCode.InvalidParams, "No such model.")
+      return {
+        contents: [{ uri: uri.href, mimeType: "text/markdown", text: cardsOf([model])[0]! }],
+      }
+    }
+  )
 
   server.registerTool("generate", TOOLS.generate, async (input, ctx) => {
     const requests = input.tasks.map((task) => ({
@@ -494,7 +453,7 @@ export function mcpServer(caller: Caller) {
     return batchResult(results)
   })
 
-  server.registerTool("get_task", TOOLS.get_task, async ({ task_ids, wait_seconds }, ctx) => {
+  server.registerTool("get_tasks", TOOLS.get_tasks, async ({ task_ids, wait_seconds }, ctx) => {
     const batch = await batchOf(task_ids)
     if (!batch) return refused("No such task.")
     const report = reporterOf(ctx)
@@ -546,21 +505,18 @@ export function mcpServer(caller: Caller) {
     TOOLS.list_tasks,
     async ({ limit, offset, detail, ...filter }) => {
       const rows = await listTasks(caller.userId, { ...filter, offset, limit: limit + 1 })
-      const page = {
+      return json({
         tasks: rows
           .slice(0, limit)
           .map((row) => (detail ? taskDetail : taskSummary)(taskView(row))),
         next_offset: rows.length > limit ? offset + limit : undefined,
-      }
-      return { content: [jsonText(page)] }
+      })
     }
   )
 
-  server.registerTool("cost_report", TOOLS.cost_report, async (range) => ({
-    content: [
-      { type: "text", text: JSON.stringify(await costReport(caller.userId, range), rounded) },
-    ],
-  }))
+  server.registerTool("cost_report", TOOLS.cost_report, async ({ by, ...range }) =>
+    json(await costReport(caller.userId, range, by))
+  )
 
   return server
 }
