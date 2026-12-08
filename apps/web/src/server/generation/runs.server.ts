@@ -21,11 +21,13 @@ export type Run =
   | { failed: string; billable?: true }
   | { lost: string }
 
-export const runsOf = (providerRef: string | null): Run[] =>
-  providerRef ? (JSON.parse(providerRef) as Run[]) : []
+export const filesOf = (runs: Run[]) => runs.flatMap((run) => ("stored" in run ? run.stored : []))
 
-export const storedOf = (providerRef: string | null) =>
-  runsOf(providerRef).flatMap((run) => ("stored" in run ? run.stored : []))
+export async function producerOf(url: string): Promise<string | null> {
+  const id = outputIdOfUrl(url)
+  const object = id && (await storage.head(outputKey(id)))
+  return object ? (object.customMetadata?.task ?? null) : null
+}
 
 export const outputKey = (id: string) => `o/${id}`
 

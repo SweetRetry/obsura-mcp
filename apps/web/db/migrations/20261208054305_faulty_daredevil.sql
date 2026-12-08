@@ -1,0 +1,1 @@
+ALTER TABLE `generation_task` DROP COLUMN `provider_ref`;

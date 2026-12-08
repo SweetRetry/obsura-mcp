@@ -27,11 +27,12 @@ import { CopyButton } from "@/components/app/copy-button"
 import { PageHeader } from "@/components/app/page-header"
 import { PageShell } from "@/components/app/page-shell"
 import { RangePicker } from "@/components/app/range-picker"
-import { isOpen, TaskState } from "@/components/app/task-state"
+import { TaskState } from "@/components/app/task-state"
+import { isOpen } from "@/lib/task-states"
 import { Thumb } from "@/components/app/thumb"
 import { ModelSwatch, ShareMeter, SpendMix } from "@/components/ui/spend-mix"
 import { ago, modelName, runs, spend, usd } from "@/lib/format"
-import { consolePage } from "@/server/admin.functions"
+import { consolePage } from "@/server/console.functions"
 
 const LazySpendChart = lazy(() =>
   import("@/components/ui/spend-chart").then((module) => ({ default: module.SpendChart }))

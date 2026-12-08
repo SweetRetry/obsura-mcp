@@ -1,4 +1,4 @@
-import { generationOutput, generationTask } from "@db/schema"
+import { generationTask } from "@db/schema"
 import {
   costOf,
   inputsOf,
@@ -13,12 +13,15 @@ import {
   resolveInput,
   type Usage,
 } from "@workspace/model-providers"
-import { and, asc, db, eq, inArray, isNull } from "void/db"
+import { and, asc, db, eq, inArray } from "void/db"
 import { queues } from "void/queues"
 import { storage } from "void/storage"
 
+import { isOpen } from "@/lib/task-states"
+
+import { runInBackground } from "../edge-cache.server"
 import { pollRun, submitRun } from "./provider.server"
-import { outputKey, type Run, runOf, runsOf } from "./runs.server"
+import { filesOf, outputKey, type Run, runOf } from "./runs.server"
 import { isOn, type Off, offOf } from "./switches.server"
 
 export type TaskRow = typeof generationTask.$inferSelect
@@ -192,32 +195,20 @@ export async function tasksOf(ids: string[]): Promise<(TaskRow | undefined)[]> {
 
 const resolved = (run: Run) => "stored" in run || "failed" in run
 
-const storedIdsOf = (runs: Run[]) =>
-  runs.flatMap((run) => ("stored" in run ? run.stored.map((file) => file.id) : []))
+const storedIdsOf = (runs: Run[]) => filesOf(runs).map((file) => file.id)
 
 const unchangedSince = (task: TaskRow) =>
   and(
     eq(generationTask.id, task.id),
     eq(generationTask.state, task.state),
-    task.providerRef === null
-      ? isNull(generationTask.providerRef)
-      : eq(generationTask.providerRef, task.providerRef)
+    eq(generationTask.runStates, task.runStates)
   )
 
 async function lostRace(task: TaskRow, runs: Run[]): Promise<TaskRow> {
-  const known = new Set(storedIdsOf(runsOf(task.providerRef)))
+  const known = new Set(storedIdsOf(task.runStates))
   const fresh = storedIdsOf(runs).filter((id) => !known.has(id))
   await Promise.all(fresh.map((id) => storage.delete(outputKey(id))))
   return (await taskOf(task.id)) ?? task
-}
-
-async function indexOutputs(task: TaskRow, runs: Run[]) {
-  const ids = storedIdsOf(runs)
-  if (!ids.length) return
-  await db
-    .insert(generationOutput)
-    .values(ids.map((id) => ({ id, taskId: task.id, userId: task.userId })))
-    .onConflictDoNothing()
 }
 
 async function runClaimedTask(task: TaskRow, now: Date): Promise<void> {
@@ -251,8 +242,25 @@ export async function startTasks(taskIds: string[]): Promise<void> {
   if (errors.length) throw new AggregateError(errors, "Some tasks did not start.")
 }
 
-export async function advanceTaskRow(task: TaskRow, now = new Date()): Promise<TaskRow> {
-  if (!["queued", "running", "confirming"].includes(task.state)) return task
+const settleWithin = <T>(work: Promise<T>, ms: number, fallback: T) =>
+  Promise.race([work, new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))])
+
+export function advance(tasks: TaskRow[], options: { within?: number } = {}): Promise<TaskRow[]> {
+  return Promise.all(
+    tasks.map((task) => {
+      if (!isOpen(task.state)) return task
+      const work = advanceTask(task).catch((error: unknown) => {
+        console.warn(`advance ${task.id}: ${String(error)}`)
+        return task
+      })
+      if (options.within === undefined) return work
+      runInBackground(work)
+      return settleWithin(work, options.within, task)
+    })
+  )
+}
+
+async function advanceTask(task: TaskRow, now = new Date()): Promise<TaskRow> {
   const model = mediaModelOf(task.model)
   if (!model) return end(task, "The model left the catalog.", now)
 
@@ -262,7 +270,7 @@ export async function advanceTaskRow(task: TaskRow, now = new Date()): Promise<T
     return task
   }
 
-  const runs = runsOf(task.providerRef)
+  const runs = task.runStates
   if (!runs.length) {
     if (task.startedAt && now.getTime() - task.startedAt.getTime() > SYNC_LOST_MS)
       return next(
@@ -289,13 +297,12 @@ async function next(task: TaskRow, model: MediaModel, runs: Run[], now: Date): P
   if (final.every(resolved) || late) return settle(task, model, final, now)
   const confirming =
     task.state === "confirming" || runs.some((run) => "lost" in run || "undelivered" in run)
-  const serialized = JSON.stringify(runs)
   const enteringConfirming = confirming && task.state !== "confirming"
-  if (!enteringConfirming && serialized === task.providerRef) return task
+  if (!enteringConfirming && JSON.stringify(runs) === JSON.stringify(task.runStates)) return task
   const [updated] = await db
     .update(generationTask)
     .set({
-      providerRef: serialized,
+      runStates: runs,
       ...(enteringConfirming && {
         state: "confirming" as const,
         confirmUntil: new Date(now.getTime() + CONFIRM_MS),
@@ -303,9 +310,7 @@ async function next(task: TaskRow, model: MediaModel, runs: Run[], now: Date): P
     })
     .where(unchangedSince(task))
     .returning()
-  if (!updated) return lostRace(task, runs)
-  await indexOutputs(updated, runs)
-  return updated
+  return updated ?? lostRace(task, runs)
 }
 
 async function settle(task: TaskRow, model: MediaModel, runs: Run[], now: Date): Promise<TaskRow> {
@@ -330,7 +335,7 @@ async function settle(task: TaskRow, model: MediaModel, runs: Run[], now: Date):
     .set({
       state,
       finishedAt: now,
-      providerRef: JSON.stringify(runs),
+      runStates: runs,
       costUsd: costOf(
         model,
         task.params as Partial<Params>,
@@ -352,9 +357,7 @@ async function settle(task: TaskRow, model: MediaModel, runs: Run[], now: Date):
     })
     .where(unchangedSince(task))
     .returning()
-  if (!settled) return lostRace(task, runs)
-  await indexOutputs(settled, delivered)
-  return settled
+  return settled ?? lostRace(task, runs)
 }
 
 async function end(task: TaskRow, failure: string, now: Date): Promise<TaskRow> {
@@ -375,14 +378,7 @@ export async function advanceDue(now = new Date()) {
     .limit(50)
   let cursor = 0
   const workers = Array.from({ length: Math.min(CRON_CONCURRENCY, due.length) }, async () => {
-    while (cursor < due.length) {
-      const task = due[cursor++]!
-      try {
-        await advanceTaskRow(task, now)
-      } catch (error) {
-        console.warn(`advance ${task.id}: ${String(error)}`)
-      }
-    }
+    while (cursor < due.length) await advance([due[cursor++]!])
   })
   await Promise.all(workers)
 }

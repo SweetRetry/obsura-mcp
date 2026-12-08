@@ -1,18 +1,6 @@
-import type { TASK_STATES } from "@db/schema"
 import { Spinner } from "@workspace/ui/components/spinner"
 
-export const STATES = [
-  "queued",
-  "running",
-  "confirming",
-  "succeeded",
-  "partial",
-  "failed",
-] as const satisfies typeof TASK_STATES
-export type State = (typeof STATES)[number]
-
-export const isOpen = (state: string) =>
-  state === "queued" || state === "running" || state === "confirming"
+import type { State } from "@/lib/task-states"
 
 export const STATE_LABEL: Record<State, string> = {
   queued: "Queued",
@@ -41,19 +29,18 @@ const TONE: Record<State, string> = {
   failed: "text-destructive",
 }
 
-export function TaskState({ state }: { state: string }) {
-  const known = state as State
-  const working = known === "running" || known === "confirming"
+export function TaskState({ state }: { state: State }) {
+  const working = state === "running" || state === "confirming"
   return (
     <span className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap">
       {working ? (
-        <span className={TONE[known] ?? "text-muted-foreground"}>
+        <span className={TONE[state]}>
           <Spinner className="size-3" />
         </span>
       ) : (
-        <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${DOT[known] ?? ""}`} />
+        <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${DOT[state]}`} />
       )}
-      <span className={TONE[known] ?? "text-muted-foreground"}>{STATE_LABEL[known] ?? state}</span>
+      <span className={TONE[state]}>{STATE_LABEL[state]}</span>
     </span>
   )
 }

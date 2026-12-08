@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": ["docs/rules/**", ".agents/skills/**"],
+  "ignore": ["scripts/rules/**", ".agents/skills/**"],
   "workspaces": {
     ".": {
       "entry": [],

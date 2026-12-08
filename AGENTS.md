@@ -4,14 +4,14 @@ A remote MCP server for image, video and audio generation, in a Turborepo + pnpm
 
 ## Where things go
 
-Route content by kind: system and usage knowledge → `docs/`; plans not decided yet → `docs/future/`; engineering constraints → `docs/rules/`; repo tooling → `scripts/`. Read `docs/rules/README.md` before adding or changing a rule.
+Route content by kind: repo tooling and rule checks → `scripts/`.
 
 ## Vocabulary
 
 - Read [CONTEXT.md](CONTEXT.md) before discussing requirements, designing or naming code, and use its terms.
 - When a discussion adds a term, settles an ambiguity or corrects a meaning, update `CONTEXT.md` right away. This is standing permission, even in a pure discussion, unless the user says not to touch files.
 - Record only meanings the user confirmed or that the docs and code show. When usage conflicts with the glossary and it matters for the decision at hand, point out the difference and settle it before updating. Never write a guess into the glossary.
-- One or two sentences per entry, covering the meaning and its boundary. Note aliases, and list easily confused words under _Avoid_. `CONTEXT.md` holds current definitions only; designs, implementation notes and discussion go where the routing above says.
+- One or two sentences per entry, covering the meaning and its boundary. Note aliases, and list easily confused words under _Avoid_. `CONTEXT.md` holds current definitions only.
 
 ## Architecture
 
@@ -24,16 +24,11 @@ Route content by kind: system and usage knowledge → `docs/`; plans not decided
 - Directory names carry the grouping. Inside a directory that already names the domain, a file name says only its own job: `server/notes.functions.ts`, not `server/server-notes-functions.ts`.
 - `*.server.ts` modules are server-only. Server functions (`createServerFn`) live in `*.functions.ts` and may import them; components and `src/lib` never do.
 
-[docs/architecture.md](docs/architecture.md) describes each app and package, the request path and the decisions behind the stack.
-
 ## Rules by trigger
 
-| Trigger                                             | Read first                                                                                                           |
-| :-------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
-| Void: bindings, CLI, config, deploy                 | [.agents/skills/void/SKILL.md](.agents/skills/void/SKILL.md); its `docs/` live in `apps/web/node_modules/void/docs/` |
-| Using Zod or changing validation                    | `docs/rules/zod-v4/README.md`                                                                                        |
-| Env vars, secrets, deploy, AI Gateway               | [docs/deployment.md](docs/deployment.md)                                                                             |
-| What a request actually did: logs, traces, `cf-ray` | [docs/observability.md](docs/observability.md)                                                                       |
+| Trigger                             | Read first                                                                                                           |
+| :---------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
+| Void: bindings, CLI, config, deploy | [.agents/skills/void/SKILL.md](.agents/skills/void/SKILL.md); its `docs/` live in `apps/web/node_modules/void/docs/` |
 
 ## Tech choices
 
@@ -53,7 +48,6 @@ Edit, commit and push directly on `main`, without feature branches or pull reque
 
 ## Verification
 
-- [docs/guardrails.md](docs/guardrails.md) lists every hook, lint rule and scan, when it runs and what to do when one fails.
 - After a code change, `pnpm verify` is the one full gate. It runs `format:check`, `md:check`, `lint`, `rules:check`, `typecheck`, `test`, `build` and `knip`. Day-to-day commands are in the root `package.json`.
 - Oxfmt shapes Markdown; markdownlint adds only structural rules (fence languages, heading levels, links), configured in `.markdownlint-cli2.jsonc`. Keep them from overlapping, or the two commands keep rewriting the same file.
 - Git hooks come from the root `lefthook.yml` and install with `pnpm install`. Pre-commit runs Oxfmt and markdownlint on staged files (and re-stages them) plus `rules:check`. Pre-push runs typecheck and test. Hooks are a subset of `pnpm verify` and don't replace CI. Skip them with `git commit --no-verify` or `LEFTHOOK=0`.

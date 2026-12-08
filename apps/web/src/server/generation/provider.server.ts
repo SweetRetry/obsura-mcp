@@ -18,6 +18,8 @@ export type Sent = Outcome | { state: "unknown"; reason: string }
 const keyOf = (keyEnv: string) =>
   ({ ARK_API_KEY: env.ARK_API_KEY, TUZI_API_KEY: env.TUZI_API_KEY })[keyEnv]
 
+export const configured = (provider: { keyEnv: string }) => !!keyOf(provider.keyEnv)
+
 async function fileOf(url: string): Promise<Blob | { failed: string }> {
   const id = outputIdOfUrl(url)
   if (id) {

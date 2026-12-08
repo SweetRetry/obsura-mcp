@@ -21,7 +21,7 @@ function listSourceFiles() {
       (f) =>
         !f.includes("node_modules") &&
         !f.includes("/dist/") &&
-        !f.includes("docs/rules/zod-v4/") &&
+        !f.includes("scripts/rules/zod-v4/") &&
         !f.startsWith("packages/ui/")
     )
 }

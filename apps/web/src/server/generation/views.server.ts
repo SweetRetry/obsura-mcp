@@ -2,14 +2,13 @@ import { generationTask } from "@db/schema"
 import type { Layer } from "@workspace/model-providers"
 import { and, count, db, desc, eq, gte, lt, or, sql, sum } from "void/db"
 
-import { outputUrl, runsOf } from "./runs.server"
+import { outputUrl } from "./runs.server"
 import type { TaskRow } from "./tasks.server"
 
 export const COST_BASIS =
   "Catalog list prices; CNY converted at the pinned rate. Not a provider invoice."
 
 export function taskView(task: TaskRow) {
-  const runs = runsOf(task.providerRef)
   let pendingRuns = 0
   const outputs: {
     url: string
@@ -20,7 +19,7 @@ export function taskView(task: TaskRow) {
     durationMs?: number
     layer?: Layer
   }[] = []
-  for (const run of runs) {
+  for (const run of task.runStates) {
     if ("pending" in run) pendingRuns += 1
     if ("stored" in run) {
       for (const file of run.stored) {
@@ -131,18 +130,28 @@ export type CostTotals = {
   possiblyBilledRuns: number
 }
 
-export const hourlyCostQuery = (userId: string, range: Range) =>
+export type Bucket = "hour" | "day"
+
+const BUCKET = { hour, day }
+
+export const seriesQuery = (userId: string, range: Range, unit: Bucket) =>
   db
     .select({
-      hour,
+      bucket: BUCKET[unit],
       tasks: count(),
-      failed: sql<number>`sum(case when ${generationTask.state} = 'failed' then 1 else 0 end)`,
-      costUsd: sum(generationTask.costUsd).mapWith(Number),
+      failed: costColumns.failed,
+      costUsd: costColumns.costUsd,
     })
     .from(generationTask)
     .where(inRange(userId, range))
-    .groupBy(hour)
-    .orderBy(hour)
+    .groupBy(BUCKET[unit])
+    .orderBy(BUCKET[unit])
+
+export const modelsUsedQuery = (userId: string) =>
+  db
+    .selectDistinct({ model: generationTask.model })
+    .from(generationTask)
+    .where(eq(generationTask.userId, userId))
 
 export const costByModelQuery = (userId: string, range: Range) =>
   db
@@ -152,7 +161,7 @@ export const costByModelQuery = (userId: string, range: Range) =>
     .groupBy(generationTask.model)
     .orderBy(desc(sum(generationTask.costUsd)))
 
-export const costByDayQuery = (userId: string, range: Range) =>
+const costByDayQuery = (userId: string, range: Range) =>
   db
     .select({ day, ...costColumns })
     .from(generationTask)

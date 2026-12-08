@@ -30,7 +30,7 @@ import { CopyButton } from "@/components/app/copy-button"
 import { PageHeader } from "@/components/app/page-header"
 import { PageShell } from "@/components/app/page-shell"
 import { ago, spend } from "@/lib/format"
-import { connection, revokeClient } from "@/server/admin.functions"
+import { connection, revokeClient } from "@/server/connect.functions"
 
 function guideTitle(guide: string, fallback: string) {
   const heading = /^#\s+(.+)$/m.exec(guide)?.[1]?.trim()

@@ -41,10 +41,11 @@ import { PageHeader } from "@/components/app/page-header"
 import { PageShell } from "@/components/app/page-shell"
 import { Pager } from "@/components/app/pager"
 import { TaskListProvider, useTaskList } from "@/components/app/task-list-context"
-import { isOpen, type State, STATE_LABEL, STATES, TaskState } from "@/components/app/task-state"
+import { STATE_LABEL, TaskState } from "@/components/app/task-state"
+import { isOpen, type State, TASK_STATES } from "@/lib/task-states"
 import { Thumb } from "@/components/app/thumb"
 import { ago, modelName, usd } from "@/lib/format"
-import { tasksPage } from "@/server/admin.functions"
+import { tasksPage } from "@/server/tasks.functions"
 
 const ALL = "all"
 
@@ -53,7 +54,7 @@ const pageParam = (page: number) => (page > 1 ? page : undefined)
 const search = z.object({
   q: z.string().optional(),
   model: z.string().optional(),
-  state: z.enum(STATES).optional(),
+  state: z.enum(TASK_STATES).optional(),
   page: z.number().int().min(1).optional(),
   view: z.enum(["list", "grid"]).optional(),
 })
@@ -213,7 +214,7 @@ function Tasks() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ALL}>All states</SelectItem>
-              {STATES.map((state) => (
+              {TASK_STATES.map((state) => (
                 <SelectItem key={state} value={state}>
                   {STATE_LABEL[state]}
                 </SelectItem>

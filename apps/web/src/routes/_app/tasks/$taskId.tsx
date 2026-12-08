@@ -17,13 +17,14 @@ import { CopyButton } from "@/components/app/copy-button"
 import { LocalTime } from "@/components/app/local-time"
 import { MediaPreview } from "@/components/app/media-preview"
 import { useTaskList } from "@/components/app/task-list-context"
-import { isOpen, TaskState } from "@/components/app/task-state"
+import { TaskState } from "@/components/app/task-state"
+import { isOpen } from "@/lib/task-states"
 import { FitFrame } from "@/components/ui/fit-frame"
 import { FullScreenView } from "@/components/ui/full-screen-view"
 import { GenerationOverlay } from "@/components/ui/generation-overlay"
 import { EASE, MODAL_SPRING } from "@/lib/ease"
 import { modelName, runs, usd } from "@/lib/format"
-import { taskDetail } from "@/server/admin.functions"
+import { taskDetail } from "@/server/tasks.functions"
 
 export const Route = createFileRoute("/_app/tasks/$taskId")({
   staleTime: 30_000,

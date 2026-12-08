@@ -65,7 +65,7 @@ import { z } from "zod"
 import { CopyButton } from "@/components/app/copy-button"
 import { PageHeader } from "@/components/app/page-header"
 import { PageShell } from "@/components/app/page-shell"
-import { modelsPage, switchEntry } from "@/server/admin.functions"
+import { modelsPage, switchEntry } from "@/server/models.functions"
 
 const KINDS = { image: "Image", video: "Video", audio: "Audio" } as const
 const ORDER = Object.keys(KINDS) as MediaModality[]

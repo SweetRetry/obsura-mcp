@@ -37,7 +37,7 @@ pnpm --filter web exec void secret sync <file with the server values>
 pnpm run deploy
 ```
 
-The Google client needs `https://obsura.sweetretry.dev/api/auth/callback/google` and `http://localhost:5173/api/auth/callback/google` as authorized redirect URIs. See [docs/deployment.md](docs/deployment.md).
+The Google client needs `https://obsura.sweetretry.dev/api/auth/callback/google` and `http://localhost:5173/api/auth/callback/google` as authorized redirect URIs.
 
 ## Brand
 

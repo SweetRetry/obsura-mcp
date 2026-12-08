@@ -1,21 +1,14 @@
 import { sql } from "void/db"
 import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "void/schema-d1"
 
+import type { Run } from "../src/server/generation/runs.server"
+import { TASK_STATES } from "../src/lib/task-states"
 import { user } from "./auth-schema"
 
 export * from "./auth-schema"
 
 const now = sql`(cast(unixepoch('subsecond') * 1000 as integer))`
 const at = (name: string) => integer(name, { mode: "timestamp_ms" })
-
-export const TASK_STATES = [
-  "queued",
-  "running",
-  "confirming",
-  "succeeded",
-  "partial",
-  "failed",
-] as const
 
 export const generationTask = sqliteTable(
   "generation_task",
@@ -38,7 +31,10 @@ export const generationTask = sqliteTable(
       .$type<{ role: string; url: string; mime: string }[]>(),
     runs: integer("runs").notNull(),
     state: text("state", { enum: TASK_STATES }).notNull(),
-    providerRef: text("provider_ref"),
+    runStates: text("run_states", { mode: "json" })
+      .notNull()
+      .default(sql`'[]'`)
+      .$type<Run[]>(),
     failure: text("failure"),
     quoteUsd: real("quote_usd"),
     costUsd: real("cost_usd"),
@@ -72,20 +68,6 @@ export const generationTask = sqliteTable(
       table.costUsd
     ),
   ]
-)
-
-export const generationOutput = sqliteTable(
-  "generation_output",
-  {
-    id: text("id").primaryKey(),
-    taskId: text("task_id")
-      .notNull()
-      .references(() => generationTask.id, { onDelete: "cascade" }),
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-  },
-  (table) => [index("generation_output_task_idx").on(table.taskId)]
 )
 
 export const switchedOff = sqliteTable(

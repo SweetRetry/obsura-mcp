@@ -3,7 +3,7 @@ import { SidebarInset, SidebarProvider } from "@workspace/ui/components/sidebar"
 import { TooltipProvider } from "@workspace/ui/components/tooltip"
 
 import { AppSidebar } from "@/components/app/app-sidebar"
-import { currentUser } from "@/server/admin.functions"
+import { currentUser } from "@/server/auth/session.functions"
 
 export const Route = createFileRoute("/_app")({
   loader: async () => {
