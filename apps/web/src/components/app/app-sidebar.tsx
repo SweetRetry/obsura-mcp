@@ -1,4 +1,4 @@
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
+import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router"
 import { Button } from "@workspace/ui/components/button"
 import {
   Sidebar,
@@ -28,6 +28,7 @@ const NAV_ITEMS = [
 export function AppSidebar({ email }: { email: string }) {
   const path = useRouterState({ select: (state) => state.location.pathname })
   const navigate = useNavigate()
+  const router = useRouter()
   const { setOpenMobile } = useSidebar()
   const initial = (email[0] ?? "A").toUpperCase()
 
@@ -89,6 +90,7 @@ export function AppSidebar({ email }: { email: string }) {
                   className="shrink-0"
                   onClick={async () => {
                     await authClient.signOut()
+                    await router.invalidate({ filter: (match) => match.routeId === "/_app" })
                     await navigate({ to: "/sign-in" })
                   }}
                 />

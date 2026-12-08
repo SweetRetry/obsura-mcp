@@ -6,12 +6,12 @@ import { AppSidebar } from "@/components/app/app-sidebar"
 import { currentUser } from "@/server/admin.functions"
 
 export const Route = createFileRoute("/_app")({
-  beforeLoad: async () => {
+  loader: async () => {
     const user = await currentUser()
     if (!user) throw redirect({ to: "/sign-in" })
     return { user }
   },
-  loader: ({ context }) => ({ user: context.user }),
+  staleTime: Infinity,
   component: AppLayout,
 })
 

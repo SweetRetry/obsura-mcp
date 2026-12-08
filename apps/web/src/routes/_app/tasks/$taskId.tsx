@@ -26,6 +26,7 @@ import { modelName, runs, usd } from "@/lib/format"
 import { taskDetail } from "@/server/admin.functions"
 
 export const Route = createFileRoute("/_app/tasks/$taskId")({
+  staleTime: 30_000,
   loader: async ({ params }) => {
     const detail = await taskDetail({ data: { id: params.taskId } })
     if (!detail) throw notFound()
@@ -49,12 +50,22 @@ const columnsOf = (tiles: number) =>
 function TaskView() {
   const { task } = Route.useLoaderData()
   const navigate = Route.useNavigate()
+  const router = useRouter()
   const { taskIds, readOrigin } = useTaskList()
   const [origin] = useState(readOrigin)
   const [direction, setDirection] = useState<-1 | 0 | 1>(0)
   const index = taskIds.indexOf(task.id)
   const prevId = index > 0 ? taskIds[index - 1] : undefined
   const nextId = index >= 0 && index < taskIds.length - 1 ? taskIds[index + 1] : undefined
+
+  useEffect(() => {
+    for (const neighbor of [nextId, prevId]) {
+      if (!neighbor) continue
+      void router
+        .preloadRoute({ to: "/tasks/$taskId", params: { taskId: neighbor }, search: true })
+        .catch(() => {})
+    }
+  }, [nextId, prevId, router])
 
   const goTo = (id: string, dir: -1 | 1) => {
     setDirection(dir)
@@ -103,7 +114,9 @@ function TaskOutputs() {
   const [refreshing, setRefreshing] = useState(false)
   const refresh = async () => {
     setRefreshing(true)
-    await router.invalidate().finally(() => setRefreshing(false))
+    await router
+      .invalidate({ filter: (match) => match.routeId === Route.id })
+      .finally(() => setRefreshing(false))
   }
   const open = isOpen(task.state)
   const waiting = !open ? 0 : task.pendingRuns || (task.outputs.length ? 0 : task.runs)
@@ -115,7 +128,8 @@ function TaskOutputs() {
   useEffect(() => {
     if (!open) return
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void router.invalidate()
+      if (document.visibilityState === "visible")
+        void router.invalidate({ filter: (match) => match.routeId === Route.id })
     }, 5000)
     return () => window.clearInterval(timer)
   }, [open, router])
@@ -160,7 +174,9 @@ function TaskOutputs() {
                         variant="ghost"
                         size="icon-sm"
                         aria-label={downloadLabel}
-                        render={<a href={output.url} download aria-label={downloadLabel} />}
+                        render={
+                          <a href={`${output.url}?download`} download aria-label={downloadLabel} />
+                        }
                         nativeButton={false}
                       >
                         <DownloadIcon />
@@ -193,6 +209,8 @@ function TaskOutputs() {
                       <img
                         src={output.url}
                         alt={task.prompt}
+                        decoding="async"
+                        fetchPriority={index === 0 ? "high" : undefined}
                         className="size-full rounded-lg object-contain"
                       />
                     </MediaPreview>
@@ -366,6 +384,7 @@ function ReferenceMedia({ url, mime }: { url: string; mime: string }) {
         src={url}
         alt="Reference"
         loading="lazy"
+        decoding="async"
         className={`${box} object-cover`}
         onError={() => setGone(true)}
       />

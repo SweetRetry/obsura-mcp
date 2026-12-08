@@ -1,4 +1,5 @@
 import type { Layer, Output, Usage } from "@workspace/model-providers"
+import env from "@env"
 import { storage } from "void/storage"
 
 import { factsOf, mimeOf } from "./facts"
@@ -31,6 +32,25 @@ export const outputKey = (id: string) => `o/${id}`
 export function outputIdOf(fileName: string) {
   const id = fileName.split(".")[0] ?? ""
   return /^[0-9a-f]{32}$/.test(id) ? id : null
+}
+
+const EXT: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "video/mp4": "mp4",
+  "audio/mpeg": "mp3",
+}
+
+const workerHome = () => `${env.BETTER_AUTH_URL}/f`
+const publicHome = () => env.OUTPUTS_URL?.replace(/\/$/, "") ?? workerHome()
+
+export const outputUrl = (file: { id: string; mime: string }) =>
+  `${publicHome()}/${file.id}.${EXT[file.mime] ?? "bin"}`
+
+export function outputIdOfUrl(url: string) {
+  const home = [publicHome(), workerHome()].find((prefix) => url.startsWith(`${prefix}/`))
+  return home ? outputIdOf(url.slice(home.length + 1).split(/[?#]/)[0] ?? "") : null
 }
 
 const FETCH_TRIES = 3

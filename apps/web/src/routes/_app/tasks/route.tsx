@@ -9,7 +9,6 @@ import {
   EmptyTitle,
 } from "@workspace/ui/components/empty"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@workspace/ui/components/input-group"
-import { Pagination, PaginationContent, PaginationItem } from "@workspace/ui/components/pagination"
 import {
   Select,
   SelectContent,
@@ -27,8 +26,6 @@ import {
 } from "@workspace/ui/components/table"
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group"
 import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
   ImagesIcon,
   LayoutGridIcon,
   ListIcon,
@@ -42,6 +39,7 @@ import { z } from "zod"
 
 import { PageHeader } from "@/components/app/page-header"
 import { PageShell } from "@/components/app/page-shell"
+import { Pager } from "@/components/app/pager"
 import { TaskListProvider, useTaskList } from "@/components/app/task-list-context"
 import { isOpen, type State, STATE_LABEL, STATES, TaskState } from "@/components/app/task-state"
 import { Thumb } from "@/components/app/thumb"
@@ -49,6 +47,8 @@ import { ago, modelName, usd } from "@/lib/format"
 import { tasksPage } from "@/server/admin.functions"
 
 const ALL = "all"
+
+const pageParam = (page: number) => (page > 1 ? page : undefined)
 
 const search = z.object({
   q: z.string().optional(),
@@ -90,14 +90,17 @@ function Tasks() {
   useEffect(() => {
     if (openCount === 0) return
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void router.invalidate()
+      if (document.visibilityState === "visible")
+        void router.invalidate({ filter: (match) => match.routeId === Route.id })
     }, 6000)
     return () => window.clearInterval(timer)
   }, [openCount, router])
 
   const refresh = async () => {
     setRefreshing(true)
-    await router.invalidate().finally(() => setRefreshing(false))
+    await router
+      .invalidate({ filter: (match) => match.routeId === Route.id })
+      .finally(() => setRefreshing(false))
   }
 
   return (
@@ -269,37 +272,18 @@ function Tasks() {
         )}
 
         {pages > 1 && (
-          <Pagination>
-            <PaginationContent>
-              <PaginationItem>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={page <= 1}
-                  onClick={() => navigate({ search: { ...filters, page: page - 1 } })}
-                >
-                  <ChevronLeftIcon data-icon="inline-start" />
-                  Previous
-                </Button>
-              </PaginationItem>
-              <PaginationItem>
-                <span className="px-4 text-xs text-muted-foreground tabular-nums">
-                  {page} / {pages}
-                </span>
-              </PaginationItem>
-              <PaginationItem>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={page >= pages}
-                  onClick={() => navigate({ search: { ...filters, page: page + 1 } })}
-                >
-                  Next
-                  <ChevronRightIcon data-icon="inline-end" />
-                </Button>
-              </PaginationItem>
-            </PaginationContent>
-          </Pagination>
+          <Pager
+            page={page}
+            pages={pages}
+            link={(target) => (
+              <Link
+                to="/tasks"
+                search={{ ...filters, page: pageParam(target) }}
+                activeOptions={{ includeSearch: true, explicitUndefined: true }}
+              />
+            )}
+            onJump={(target) => navigate({ search: { ...filters, page: pageParam(target) } })}
+          />
         )}
       </PageShell>
       <Outlet />
@@ -333,6 +317,7 @@ function TaskTable({ tasks }: { tasks: Task[] }) {
                   prompt={task.prompt}
                   outputs={task.outputs}
                   pending={isOpen(task.state)}
+                  thumbWidth={160}
                   className="size-11"
                 />
               </TableCell>
@@ -371,7 +356,7 @@ function TaskGrid({ tasks }: { tasks: Task[] }) {
   const { captureOrigin } = useTaskList()
   return (
     <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-      {tasks.map((task) => (
+      {tasks.map((task, index) => (
         <li key={task.id}>
           <Link
             to="/tasks/$taskId"
@@ -386,6 +371,8 @@ function TaskGrid({ tasks }: { tasks: Task[] }) {
               outputs={task.outputs}
               pending={isOpen(task.state)}
               zoomOnHover
+              thumbWidth={480}
+              eager={index < 4}
               className="aspect-square w-full rounded-none"
             />
             <div className="flex flex-1 flex-col gap-2 p-3">

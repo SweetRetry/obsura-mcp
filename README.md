@@ -8,7 +8,7 @@ Obsura is a remote MCP server on Cloudflare, served at `https://obsura.sweetretr
 - **Standard MCP auth.** OAuth 2.1 with PKCE, dynamic client registration and RFC 9728 discovery, served by Better Auth's `mcp()` plugin. Access tokens are JWTs bound to `/mcp`.
 - **Allowlisted admins.** Sign-in is Google only, and only the addresses in the `ADMIN_EMAILS` secret get an account or a session. Each admin sees its own tasks and costs.
 - **Tasks.** Each request is a row in D1 that moves queued → running → succeeded | partial | failed (`confirming` while a lost run may still deliver). A queue sends each task to its provider, and a cron advances open tasks every minute.
-- **Outputs in R2.** Every delivered file is copied to R2 at once and served at `/f/<random id>.<ext>`.
+- **Outputs in R2.** Every delivered file is copied to R2 at once and served through Cloudflare's CDN at `files.obsura.sweetretry.dev/<random id>.<ext>`.
 - **Cost audit.** Each task records its quote at submit, its cost for what delivered, provider-reported tokens, the price it used, and runs that may have been billed without delivering. Prices are catalog list prices in USD (CNY at a pinned rate), not invoices.
 - **Web.** `/sign-in`, `/consent`, and `/` with the cost audit and a searchable generation log.
 

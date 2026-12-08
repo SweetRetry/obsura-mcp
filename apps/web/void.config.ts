@@ -11,6 +11,7 @@ export default defineConfig({
       { pattern: "obsura.sweetretry.dev", custom_domain: true },
       { pattern: "obscura.sweetretry.dev", custom_domain: true },
     ],
+    placement: { region: "aws:ap-east-1" },
     workers_dev: false,
     preview_urls: true,
     images: { binding: "IMAGES" },

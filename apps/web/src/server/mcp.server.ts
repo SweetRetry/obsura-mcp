@@ -18,21 +18,23 @@ import {
   type ServerContext,
 } from "@modelcontextprotocol/server"
 import env from "@env"
+import { db } from "void/db"
 import { z } from "zod"
 
 import { previewOf } from "./generation/preview.server"
-import { storedOf } from "./generation/runs.server"
+import { outputUrl, storedOf } from "./generation/runs.server"
 import {
-  advanceTask,
-  checkTask,
+  advanceTaskRow,
+  checkTaskWithOff,
   enqueueTasks,
   mediaModelOf,
-  submitTask,
-  taskByClientKey,
+  submitTasks,
   taskOf,
+  tasksByClientKeysQuery,
+  tasksOf,
   type TaskRow,
 } from "./generation/tasks.server"
-import { isOn, offOf } from "./generation/switches.server"
+import { isOn, offOf, switchedOffQuery, toOff } from "./generation/switches.server"
 import { costReport, listTasks, taskView, type TaskView } from "./generation/views.server"
 
 export type Caller = { userId: string; clientId: string | null }
@@ -58,21 +60,36 @@ function reporterOf(ctx: ServerContext): Report {
   }
 }
 
-async function waitFor(taskId: string, seconds: number, ctx: ServerContext, report: Report) {
+async function waitForBatch(
+  initial: TaskRow[],
+  seconds: number,
+  ctx: ServerContext,
+  report: Report
+): Promise<TaskRow[]> {
   const deadline = Date.now() + Math.min(seconds, MAX_WAIT_S) * 1000
-  let task = await taskOf(taskId)
-  while (
-    task &&
-    !FINAL.has(task.state) &&
-    !ctx.mcpReq.signal.aborted &&
-    Date.now() + POLL_MS < deadline
-  ) {
+  const current = [...initial]
+  while (!ctx.mcpReq.signal.aborted && Date.now() + POLL_MS < deadline) {
+    const openIndices: number[] = []
+    for (let i = 0; i < current.length; i++) {
+      if (!FINAL.has(current[i]!.state)) openIndices.push(i)
+    }
+    if (!openIndices.length) break
     await sleep(POLL_MS)
-    await advanceTask(taskId)
-    task = await taskOf(taskId)
-    if (task) report(`Task ${taskId} is ${task.state}.`)
+    if (ctx.mcpReq.signal.aborted) break
+    const fresh = await tasksOf(openIndices.map((i) => current[i]!.id))
+    const advanced = await Promise.all(
+      openIndices.map(async (index, j) => {
+        const row = fresh[j] ?? current[index]!
+        return advanceTaskRow(row)
+      })
+    )
+    for (let j = 0; j < openIndices.length; j++) {
+      const updated = advanced[j]!
+      current[openIndices[j]!] = updated
+      report(`Task ${updated.id} is ${updated.state}.`)
+    }
   }
-  return task
+  return current
 }
 
 const taskResult = (view: TaskView) => ({
@@ -138,7 +155,7 @@ function batchResult(results: (TaskView | { refused: string })[]) {
 const TASKS_EXTENSION = "io.modelcontextprotocol/tasks"
 const TASK_POLL_MS = 5_000
 
-function mcpTask(batch: TaskRow[], origin: string) {
+function mcpTask(batch: TaskRow[]) {
   const times = batch.flatMap((task) =>
     [task.createdAt, task.startedAt, task.finishedAt].flatMap((at) => (at ? [at.getTime()] : []))
   )
@@ -156,7 +173,7 @@ function mcpTask(batch: TaskRow[], origin: string) {
       status: "working" as const,
       statusMessage: `${done} of ${batch.length} tasks done.`,
     }
-  const result = batchResult(batch.map((task) => taskView(task, origin)))
+  const result = batchResult(batch.map((task) => taskView(task)))
   return { ...handle, status: "completed" as const, result: { resultType: "complete", ...result } }
 }
 
@@ -237,7 +254,6 @@ const isoDate = z
   .transform((value) => new Date(value))
 
 export function mcpServer(caller: Caller) {
-  const origin = env.BETTER_AUTH_URL
   const server = new McpServer(
     { name: "obsura", version: "0.1.0" },
     { capabilities: { extensions: { [TASKS_EXTENSION]: {} } } }
@@ -246,7 +262,7 @@ export function mcpServer(caller: Caller) {
 
   async function batchOf(ids: string[]) {
     if (ids.length > MAX_BATCH) return undefined
-    const batch = await Promise.all(ids.map((id) => taskOf(id)))
+    const batch = await tasksOf(ids)
     return batch.every((task) => task?.userId === caller.userId) ? (batch as TaskRow[]) : undefined
   }
 
@@ -255,10 +271,10 @@ export function mcpServer(caller: Caller) {
     const ids = taskId.split(",")
     const batch = await batchOf(ids)
     if (!batch) throw new ProtocolError(ProtocolErrorCode.InvalidParams, "No such task.")
-    await Promise.all(
-      batch.filter((task) => !FINAL.has(task.state)).map((task) => advanceTask(task.id))
+    const updated = await Promise.all(
+      batch.map((task) => (FINAL.has(task.state) ? Promise.resolve(task) : advanceTaskRow(task)))
     )
-    return mcpTask((await batchOf(ids)) ?? batch, origin)
+    return mcpTask(updated)
   })
   server.server.setRequestHandler("tasks/cancel", taskIdParams, async () => {
     throw new ProtocolError(
@@ -380,18 +396,30 @@ export function mcpServer(caller: Caller) {
         runs: task.runs,
         clientKey: task.client_key,
       }))
-      const keys = requests.flatMap((request) => request.clientKey ?? [])
+      const keys = requests.flatMap((request) => (request.clientKey ? [request.clientKey] : []))
       if (new Set(keys).size !== keys.length)
         return refused("Each task in a batch needs its own client_key.")
 
-      const retried = await Promise.all(
-        requests.map(
-          (request) =>
-            request.clientKey !== undefined && taskByClientKey(caller.userId, request.clientKey)
-        )
+      const existing = new Map<string, TaskRow>()
+      let offRows: Awaited<ReturnType<typeof switchedOffQuery>>
+      if (keys.length) {
+        const [switched, found] = await db.batch([
+          switchedOffQuery(),
+          tasksByClientKeysQuery(caller.userId, keys),
+        ])
+        offRows = switched
+        for (const row of found) {
+          if (row.clientKey !== null) existing.set(row.clientKey, row)
+        }
+      } else {
+        offRows = await switchedOffQuery()
+      }
+      const off = toOff(offRows)
+
+      const fresh = requests.flatMap((request, i) =>
+        request.clientKey && existing.has(request.clientKey) ? [] : [{ request, n: i + 1 }]
       )
-      const fresh = requests.flatMap((request, i) => (retried[i] ? [] : [{ request, n: i + 1 }]))
-      const checked = await Promise.all(fresh.map(({ request }) => checkTask(request)))
+      const checked = fresh.map(({ request }) => checkTaskWithOff(request, off))
       const problems = checked.flatMap((result, i) =>
         "refused" in result ? [`Task ${fresh[i]!.n}: ${result.refused}`] : []
       )
@@ -416,7 +444,7 @@ export function mcpServer(caller: Caller) {
           )
       }
 
-      const submitted = await Promise.all(requests.map((request) => submitTask(caller, request)))
+      const submitted = await submitTasks(caller, requests, { off, existing })
       const accepted = submitted.flatMap((result) => ("ok" in result ? [result.ok] : []))
       await enqueueTasks(accepted)
       if (
@@ -424,17 +452,16 @@ export function mcpServer(caller: Caller) {
         accepted.length === submitted.length &&
         accepted.some((task) => !FINAL.has(task.state))
       )
-        return { resultType: "task", ...mcpTask(accepted, origin) } as unknown as CallToolResult
-      const anyVideo = submitted.some((result) => "ok" in result && result.ok.modality === "video")
+        return { resultType: "task", ...mcpTask(accepted) } as unknown as CallToolResult
+      const anyVideo = accepted.some((task) => task.modality === "video")
       const wait = input.wait_seconds ?? (anyVideo ? 0 : MAX_WAIT_S)
       const report = reporterOf(ctx)
-      const results = await Promise.all(
-        submitted.map(async (result, i) => {
-          if ("refused" in result) return { refused: `Task ${i + 1}: ${result.refused}` }
-          const task = (await waitFor(result.ok.id, wait, ctx, report)) ?? result.ok
-          return taskView(task, origin)
-        })
-      )
+      const waited = wait > 0 ? await waitForBatch(accepted, wait, ctx, report) : accepted
+      const byId = new Map(waited.map((task) => [task.id, task]))
+      const results = submitted.map((result, i) => {
+        if ("refused" in result) return { refused: `Task ${i + 1}: ${result.refused}` }
+        return taskView(byId.get(result.ok.id) ?? result.ok)
+      })
       return batchResult(results)
     }
   )
@@ -455,14 +482,16 @@ export function mcpServer(caller: Caller) {
       const batch = await batchOf(task_ids)
       if (!batch) return refused("No such task.")
       const report = reporterOf(ctx)
-      const views = await Promise.all(
-        batch.map(async (found) => {
-          await advanceTask(found.id)
-          const task = (await waitFor(found.id, wait_seconds, ctx, report)) ?? found
-          return taskView(task, origin)
-        })
+      const advanced = await Promise.all(
+        batch.map((found) =>
+          FINAL.has(found.state) ? Promise.resolve(found) : advanceTaskRow(found)
+        )
       )
-      return batchResult(views)
+      const finalBatch =
+        wait_seconds > 0 && advanced.some((task) => !FINAL.has(task.state))
+          ? await waitForBatch(advanced, wait_seconds, ctx, report)
+          : advanced
+      return batchResult(finalBatch.map((task) => taskView(task)))
     }
   )
 
@@ -485,9 +514,8 @@ export function mcpServer(caller: Caller) {
       const task = await taskOf(task_id)
       if (!task || task.userId !== caller.userId) return refused("No such task.")
       const files = storedOf(task.providerRef)
-      const urls = taskView(task, origin).outputs.map((output) => output.url)
       const picked = files
-        .map((file, i) => ({ ...file, n: i + 1, url: urls[i] }))
+        .map((file, i) => ({ ...file, n: i + 1, url: outputUrl(file) }))
         .filter((file) => index === undefined || file.n === index)
       if (picked.length === 0)
         return refused(
@@ -543,7 +571,7 @@ export function mcpServer(caller: Caller) {
       const page = {
         tasks: rows
           .slice(0, limit)
-          .map((row) => (detail ? taskDetail : taskSummary)(taskView(row, origin))),
+          .map((row) => (detail ? taskDetail : taskSummary)(taskView(row))),
         next_offset: rows.length > limit ? offset + limit : undefined,
       }
       return { content: [jsonText(page)] }
@@ -569,19 +597,29 @@ export function mcpServer(caller: Caller) {
   return server
 }
 
-export async function toolsOf(caller: Caller) {
-  const response = await createMcpHandler(() => mcpServer(caller)).fetch(
-    new Request(`${env.BETTER_AUTH_URL}/mcp`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        accept: "application/json, text/event-stream",
-      },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
-    })
-  )
-  const data = /^data: (\{.*)$/m.exec(await response.text())?.[1]
-  return toolList.parse(JSON.parse(data ?? "null")).result.tools
+type ToolInfo = { name: string; title: string; description: string }
+
+let cachedTools: Promise<ToolInfo[]> | undefined
+
+export function toolsOf(): Promise<ToolInfo[]> {
+  cachedTools ??= (async () => {
+    const response = await createMcpHandler(() => mcpServer({ userId: "", clientId: null })).fetch(
+      new Request(`${env.BETTER_AUTH_URL}/mcp`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      })
+    )
+    const data = /^data: (\{.*)$/m.exec(await response.text())?.[1]
+    return toolList.parse(JSON.parse(data ?? "null")).result.tools
+  })().catch((error) => {
+    cachedTools = undefined
+    throw error
+  })
+  return cachedTools
 }
 
 const toolList = z.object({

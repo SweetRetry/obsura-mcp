@@ -7,6 +7,8 @@ export function getRouter() {
   return createRouter({
     routeTree,
     defaultPreload: "intent",
+    defaultStaleTime: 15_000,
+    defaultPreloadStaleTime: 30_000,
     defaultPendingMs: 300,
     defaultNotFoundComponent: NotFound,
     scrollRestoration: true,

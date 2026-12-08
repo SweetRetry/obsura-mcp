@@ -6,10 +6,20 @@ export type Off = { models: Set<string>; providers: Set<string> }
 
 export type SwitchKind = (typeof switchedOff.$inferSelect)["kind"]
 
+export const switchedOffQuery = () => db.select().from(switchedOff)
+
+export function toOff(rows: (typeof switchedOff.$inferSelect)[]): Off {
+  const models = new Set<string>()
+  const providers = new Set<string>()
+  for (const row of rows) {
+    if (row.kind === "model") models.add(row.id)
+    else providers.add(row.id)
+  }
+  return { models, providers }
+}
+
 export async function offOf(): Promise<Off> {
-  const rows = await db.select().from(switchedOff)
-  const ids = (kind: SwitchKind) => new Set(rows.filter((r) => r.kind === kind).map((r) => r.id))
-  return { models: ids("model"), providers: ids("provider") }
+  return toOff(await switchedOffQuery())
 }
 
 export const isOn = (off: Off, model: MediaModel) =>

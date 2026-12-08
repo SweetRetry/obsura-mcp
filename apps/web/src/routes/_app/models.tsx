@@ -72,6 +72,9 @@ const ORDER = Object.keys(KINDS) as MediaModality[]
 const ALL = "all"
 
 const PROVIDER_BY_ID = new Map(providers.map((provider) => [provider.id, provider]))
+const SORTED_MODELS = [...models].sort(
+  (a, b) => ORDER.indexOf(a.modality) - ORDER.indexOf(b.modality) || a.name.localeCompare(b.name)
+)
 
 const search = z.object({
   q: z.string().optional(),
@@ -80,6 +83,7 @@ const search = z.object({
 })
 
 export const Route = createFileRoute("/_app/models")({
+  staleTime: 60_000,
   validateSearch: search,
   loader: () => modelsPage(),
   head: () => ({ meta: [{ title: "Models" }] }),
@@ -97,22 +101,13 @@ function Models() {
   const keyless = new Set<string>(data.keyless)
 
   const term = query.trim().toLowerCase()
-  const visible = models
-    .filter((model) => {
-      if (only && model.provider !== only) return false
-      if (kind && model.modality !== kind) return false
-      if (
-        term &&
-        !model.name.toLowerCase().includes(term) &&
-        !model.id.toLowerCase().includes(term)
-      )
-        return false
-      return true
-    })
-    .sort(
-      (a, b) =>
-        ORDER.indexOf(a.modality) - ORDER.indexOf(b.modality) || a.name.localeCompare(b.name)
-    )
+  const visible = SORTED_MODELS.filter((model) => {
+    if (only && model.provider !== only) return false
+    if (kind && model.modality !== kind) return false
+    if (term && !model.name.toLowerCase().includes(term) && !model.id.toLowerCase().includes(term))
+      return false
+    return true
+  })
 
   const activeCount = visible.filter(
     (model) => !offModels.has(model.id) && !offProviders.has(model.provider)
@@ -659,7 +654,9 @@ function EntrySwitch({
           setPending(next)
           try {
             await switchEntry({ data: { kind, id, on: next } })
-            await router.invalidate()
+            await router.invalidate({
+              filter: (match) => match.routeId === Route.id || match.routeId === "/_app/",
+            })
           } catch {
             toast.error(`Failed to update ${name}.`)
           } finally {

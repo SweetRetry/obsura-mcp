@@ -1,5 +1,6 @@
 import {
   TASK_STATES,
+  generationOutput,
   generationTask,
   oauthClient,
   oauthConsent,
@@ -9,32 +10,43 @@ import { models, type Price, providers } from "@workspace/model-providers"
 import { createServerFn } from "@tanstack/react-start"
 import { getRequest } from "@tanstack/react-start/server"
 import env from "@env"
-import { and, db, desc, eq, isNull, max, sql, sum } from "void/db"
+import { and, count, db, desc, eq, inArray, isNull, max, or, sql, sum } from "void/db"
 import { z } from "zod"
 
 import { getAuth } from "./auth/auth.server"
 import { signedIn } from "./auth/session.functions"
 import { toolsOf } from "./mcp.server"
-import { outputIdOf } from "./generation/runs.server"
-import { advanceTask, taskOf } from "./generation/tasks.server"
-import { offOf, setSwitch } from "./generation/switches.server"
+import { outputIdOfUrl } from "./generation/runs.server"
+import { advanceTaskRow, taskOf, type TaskRow } from "./generation/tasks.server"
+import { offOf, setSwitch, switchedOffQuery, toOff } from "./generation/switches.server"
 import {
-  costReport,
+  COST_BASIS,
+  costByDayQuery,
+  costByModelQuery,
   countTasks,
-  hourlyCostReport,
+  hourlyCostQuery,
   listTasks,
+  summarizeCostRows,
   taskView,
 } from "./generation/views.server"
 
 const OPEN = new Set(["queued", "running", "confirming"])
 const days = z.number().int().min(1).max(366)
 const DAY = 86_400_000
-const view = (row: Parameters<typeof taskView>[0]) => taskView(row, env.BETTER_AUTH_URL)
 
-async function refresh<T extends { id: string; state: string }>(rows: T[]) {
-  const open = rows.filter((row) => OPEN.has(row.state))
-  await Promise.allSettled(open.map((row) => advanceTask(row.id)))
-  return open.length > 0
+async function refresh(rows: TaskRow[]): Promise<TaskRow[]> {
+  const openIndices: number[] = []
+  for (let i = 0; i < rows.length; i++) {
+    if (OPEN.has(rows[i]!.state)) openIndices.push(i)
+  }
+  if (!openIndices.length) return rows
+  const settled = await Promise.allSettled(openIndices.map((i) => advanceTaskRow(rows[i]!)))
+  const next = [...rows]
+  for (let j = 0; j < openIndices.length; j++) {
+    const result = settled[j]!
+    if (result.status === "fulfilled") next[openIndices[j]!] = result.value
+  }
+  return next
 }
 
 export const currentUser = createServerFn().handler(async () => {
@@ -62,17 +74,20 @@ export const tasksPage = createServerFn()
       limit: PAGE,
       offset: (data.page - 1) * PAGE,
     }
-    let rows = await listTasks(context.user.id, filter)
-    if (await refresh(rows)) rows = await listTasks(context.user.id, filter)
-    const models = await db
-      .selectDistinct({ model: generationTask.model })
-      .from(generationTask)
-      .where(eq(generationTask.userId, context.user.id))
+    const [rows, distinctModels, [counted]] = await db.batch([
+      listTasks(context.user.id, filter),
+      db
+        .selectDistinct({ model: generationTask.model })
+        .from(generationTask)
+        .where(eq(generationTask.userId, context.user.id)),
+      countTasks(context.user.id, filter),
+    ])
+    const tasks = await refresh(rows)
     return {
-      tasks: rows.map(view),
-      total: await countTasks(context.user.id, filter),
+      tasks: tasks.map((task) => taskView(task)),
+      total: counted?.n ?? 0,
       pageSize: PAGE,
-      models: models.map((row) => row.model).sort(),
+      models: distinctModels.map((row) => row.model).sort(),
     }
   })
 
@@ -82,45 +97,76 @@ export const taskDetail = createServerFn()
   .handler(async ({ context, data }) => {
     let task = await taskOf(data.id)
     if (!task || task.userId !== context.user.id) return null
-    if (OPEN.has(task.state)) {
-      await advanceTask(task.id)
-      task = (await taskOf(task.id)) ?? task
+    if (OPEN.has(task.state)) task = await advanceTaskRow(task)
+
+    const urlsById = new Map<string, string[]>()
+    for (const { url } of task.references) {
+      const id = outputIdOfUrl(url)
+      if (!id) continue
+      const list = urlsById.get(id)
+      if (list) list.push(url)
+      else urlsById.set(id, [url])
     }
-    const [client] = task.clientId
-      ? await db
+    const outputIds = [...urlsById.keys()]
+
+    const clientQuery = task.clientId
+      ? db
           .select({ name: oauthClient.name })
           .from(oauthClient)
           .where(eq(oauthClient.clientId, task.clientId))
-      : []
+      : null
+    const outputsQuery = outputIds.length
+      ? db
+          .select({ id: generationOutput.id, taskId: generationOutput.taskId })
+          .from(generationOutput)
+          .where(
+            and(
+              eq(generationOutput.userId, context.user.id),
+              inArray(generationOutput.id, outputIds)
+            )
+          )
+      : null
+
+    let clientName: string | null = null
+    let matchedOutputs: { id: string; taskId: string }[] = []
+
+    if (clientQuery && outputsQuery) {
+      const [[client], rows] = await db.batch([clientQuery, outputsQuery])
+      clientName = client?.name ?? null
+      matchedOutputs = rows
+    } else if (clientQuery) {
+      const [client] = await clientQuery
+      clientName = client?.name ?? null
+    } else if (outputsQuery) {
+      matchedOutputs = await outputsQuery
+    }
+
+    const sources: Record<string, string> = {}
+    for (const row of matchedOutputs) {
+      for (const url of urlsById.get(row.id) ?? []) sources[url] = row.taskId
+    }
+
     return {
-      task: view(task),
+      task: taskView(task),
       price: task.price as Price | null,
-      clientName: client?.name ?? null,
-      sources: await sourcesOf(context.user.id, task.references),
+      clientName,
+      sources,
     }
   })
 
-async function sourcesOf(userId: string, references: { url: string }[]) {
-  const origin = new URL(env.BETTER_AUTH_URL).origin
-  const sources: Record<string, string> = {}
-  for (const { url } of references) {
-    const parsed = URL.parse(url)
-    if (parsed?.origin !== origin || !parsed.pathname.startsWith("/f/")) continue
-    const id = outputIdOf(parsed.pathname.slice(3))
-    if (!id) continue
-    const [row] = await db
-      .select({ id: generationTask.id })
-      .from(generationTask)
-      .where(
-        and(eq(generationTask.userId, userId), sql`${generationTask.providerRef} like ${`%${id}%`}`)
-      )
-      .limit(1)
-    if (row) sources[url] = row.id
-  }
-  return sources
-}
-
 const HOUR = 3_600_000
+
+const activeClientsQuery = (userId: string) =>
+  db
+    .select({ n: count() })
+    .from(oauthConsent)
+    .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
+    .where(
+      and(
+        eq(oauthConsent.userId, userId),
+        or(isNull(oauthClient.disabled), eq(oauthClient.disabled, false))
+      )
+    )
 
 export const consolePage = createServerFn()
   .middleware([signedIn])
@@ -131,50 +177,63 @@ export const consolePage = createServerFn()
     const startHour = Math.floor(now / HOUR) * HOUR - 23 * HOUR
     const since = new Date(hourly ? startHour : (Math.floor(now / DAY) - data.days + 1) * DAY)
 
-    const [{ basis, totals, byModel, byDay }, byHour, recentRows, off, clientRows] =
-      await Promise.all([
-        costReport(context.user.id, { since }),
-        hourly ? hourlyCostReport(context.user.id, { since }) : Promise.resolve([]),
+    let byModel: Awaited<ReturnType<typeof costByModelQuery>>
+    let series: { bucket: string; costUsd: number; tasks: number; failed: number }[]
+    let recentRows: TaskRow[]
+    let offRows: Awaited<ReturnType<typeof switchedOffQuery>>
+    let activeClients: number
+
+    if (hourly) {
+      const [modelRows, byHour, recent, switched, [clients]] = await db.batch([
+        costByModelQuery(context.user.id, { since }),
+        hourlyCostQuery(context.user.id, { since }),
         listTasks(context.user.id, { limit: 5, offset: 0 }),
-        offOf(),
-        db
-          .select({ disabled: oauthClient.disabled })
-          .from(oauthConsent)
-          .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
-          .where(eq(oauthConsent.userId, context.user.id)),
+        switchedOffQuery(),
+        activeClientsQuery(context.user.id),
       ])
+      byModel = modelRows
+      recentRows = recent
+      offRows = switched
+      activeClients = clients?.n ?? 0
+      const active = new Map(byHour.map((row) => [row.hour, row]))
+      series = Array.from({ length: 24 }, (_, index) => {
+        const iso = new Date(startHour + index * HOUR).toISOString().slice(0, 13) + ":00:00Z"
+        const row = active.get(iso)
+        return {
+          bucket: iso,
+          costUsd: row?.costUsd ?? 0,
+          tasks: row?.tasks ?? 0,
+          failed: row?.failed ?? 0,
+        }
+      })
+    } else {
+      const [modelRows, byDay, recent, switched, [clients]] = await db.batch([
+        costByModelQuery(context.user.id, { since }),
+        costByDayQuery(context.user.id, { since }),
+        listTasks(context.user.id, { limit: 5, offset: 0 }),
+        switchedOffQuery(),
+        activeClientsQuery(context.user.id),
+      ])
+      byModel = modelRows
+      recentRows = recent
+      offRows = switched
+      activeClients = clients?.n ?? 0
+      const active = new Map(byDay.map((row) => [row.day, row]))
+      series = Array.from({ length: data.days }, (_, index) => {
+        const bucket = new Date(since.getTime() + index * DAY).toISOString().slice(0, 10)
+        const row = active.get(bucket)
+        return {
+          bucket,
+          costUsd: row?.costUsd ?? 0,
+          tasks: row?.tasks ?? 0,
+          failed: row?.failed ?? 0,
+        }
+      })
+    }
 
-    const refreshed = (await refresh(recentRows))
-      ? await listTasks(context.user.id, { limit: 5, offset: 0 })
-      : recentRows
-
-    const series = hourly
-      ? (() => {
-          const active = new Map(byHour.map((row) => [row.hour, row]))
-          return Array.from({ length: 24 }, (_, index) => {
-            const iso = new Date(startHour + index * HOUR).toISOString().slice(0, 13) + ":00:00Z"
-            const row = active.get(iso)
-            return {
-              bucket: iso,
-              costUsd: row?.costUsd ?? 0,
-              tasks: row?.tasks ?? 0,
-              failed: row?.failed ?? 0,
-            }
-          })
-        })()
-      : (() => {
-          const active = new Map(byDay.map((row) => [row.day, row]))
-          return Array.from({ length: data.days }, (_, index) => {
-            const bucket = new Date(since.getTime() + index * DAY).toISOString().slice(0, 10)
-            const row = active.get(bucket)
-            return {
-              bucket,
-              costUsd: row?.costUsd ?? 0,
-              tasks: row?.tasks ?? 0,
-              failed: row?.failed ?? 0,
-            }
-          })
-        })()
+    const refreshed = await refresh(recentRows)
+    const off = toOff(offRows)
+    const totals = summarizeCostRows(byModel)
 
     const keys = env as unknown as Record<string, string | undefined>
     const keylessProviders = providers.filter(
@@ -183,15 +242,14 @@ export const consolePage = createServerFn()
     const activeModels = models.filter(
       (model) => !off.models.has(model.id) && !off.providers.has(model.provider)
     ).length
-    const activeClients = clientRows.filter((client) => !client.disabled).length
 
     return {
-      basis,
+      basis: COST_BASIS,
       hourly,
       totals,
       byModel,
       series,
-      recent: refreshed.map(view),
+      recent: refreshed.map((task) => taskView(task)),
       platform: {
         activeModels,
         totalModels: models.length,
@@ -229,32 +287,37 @@ export const switchEntry = createServerFn({ method: "POST" })
 export const connection = createServerFn()
   .middleware([signedIn])
   .handler(async ({ context }) => {
-    const clients = await db
-      .select({
-        clientId: oauthClient.clientId,
-        name: oauthClient.name,
-        disabled: oauthClient.disabled,
-        registeredAt: oauthClient.createdAt,
-        consentedAt: oauthConsent.createdAt,
-      })
-      .from(oauthConsent)
-      .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
-      .where(eq(oauthConsent.userId, context.user.id))
-      .orderBy(desc(oauthConsent.createdAt))
-    const usage = await db
-      .select({
-        clientId: generationTask.clientId,
-        lastUsed: max(generationTask.createdAt),
-        tasks: sql<number>`count(*)`,
-        costUsd: sum(generationTask.costUsd).mapWith(Number),
-      })
-      .from(generationTask)
-      .where(eq(generationTask.userId, context.user.id))
-      .groupBy(generationTask.clientId)
+    const [[clients, usage], tools] = await Promise.all([
+      db.batch([
+        db
+          .select({
+            clientId: oauthClient.clientId,
+            name: oauthClient.name,
+            disabled: oauthClient.disabled,
+            registeredAt: oauthClient.createdAt,
+            consentedAt: oauthConsent.createdAt,
+          })
+          .from(oauthConsent)
+          .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
+          .where(eq(oauthConsent.userId, context.user.id))
+          .orderBy(desc(oauthConsent.createdAt)),
+        db
+          .select({
+            clientId: generationTask.clientId,
+            lastUsed: max(generationTask.createdAt),
+            tasks: sql<number>`count(*)`,
+            costUsd: sum(generationTask.costUsd).mapWith(Number),
+          })
+          .from(generationTask)
+          .where(eq(generationTask.userId, context.user.id))
+          .groupBy(generationTask.clientId),
+      ]),
+      toolsOf(),
+    ])
     const byClient = new Map(usage.map((row) => [row.clientId, row]))
     return {
       mcpUrl: `${env.BETTER_AUTH_URL}/mcp`,
-      tools: await toolsOf({ userId: context.user.id, clientId: null }),
+      tools,
       clients: clients.map((client) => ({
         ...client,
         registeredAt: client.registeredAt?.toISOString() ?? null,

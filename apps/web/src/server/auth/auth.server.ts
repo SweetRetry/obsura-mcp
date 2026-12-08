@@ -10,17 +10,29 @@ import * as schema from "@db/schema"
 
 export const mcpResource = () => `${env.BETTER_AUTH_URL}/mcp`
 
-const isAdmin = (email: string, verified: boolean) =>
-  verified &&
-  env.ADMIN_EMAILS.split(",")
-    .map((allowed) => allowed.trim().toLowerCase())
-    .includes(email.toLowerCase())
+let adminEmails: { raw: string; set: Set<string> } | undefined
+
+const isAdmin = (email: string, verified: boolean) => {
+  if (!verified) return false
+  if (adminEmails?.raw !== env.ADMIN_EMAILS) {
+    adminEmails = {
+      raw: env.ADMIN_EMAILS,
+      set: new Set(
+        env.ADMIN_EMAILS.split(",")
+          .map((allowed) => allowed.trim().toLowerCase())
+          .filter(Boolean)
+      ),
+    }
+  }
+  return adminEmails.set.has(email.toLowerCase())
+}
 
 const create = () =>
   betterAuth({
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
     database: drizzleAdapter(db, { provider: "sqlite", schema }),
+    session: { cookieCache: { enabled: true, maxAge: 5 * 60 } },
     socialProviders: {
       google: {
         clientId: env.GOOGLE_CLIENT_ID,

@@ -4,6 +4,14 @@ import { GenerationOverlay } from "@/components/ui/generation-overlay"
 
 type Output = { url: string; mime: string }
 
+const OUTPUT_FILE = /\/([0-9a-f]{32}\.[a-z0-9]+)$/i
+
+function thumbSrc(url: string, width: 160 | 480) {
+  const path = url.split(/[?#]/)[0] ?? url
+  const match = OUTPUT_FILE.exec(path)
+  return match ? `/f/${match[1]}?w=${width}` : url
+}
+
 export function Thumb({
   id,
   prompt,
@@ -11,6 +19,8 @@ export function Thumb({
   pending,
   className = "",
   zoomOnHover = false,
+  thumbWidth = 480,
+  eager = false,
 }: {
   id: string
   prompt: string
@@ -18,6 +28,8 @@ export function Thumb({
   pending: boolean
   className?: string
   zoomOnHover?: boolean
+  thumbWidth?: 160 | 480
+  eager?: boolean
 }) {
   const first = outputs[0]
   const count = outputs.length
@@ -39,9 +51,10 @@ export function Thumb({
     >
       {isImage && first ? (
         <img
-          src={first.url}
+          src={thumbSrc(first.url, thumbWidth)}
           alt={prompt}
-          loading="lazy"
+          loading={eager ? "eager" : "lazy"}
+          decoding="async"
           className={`size-full object-cover ${
             zoomOnHover ? "transition-transform duration-300 group-hover:scale-105" : ""
           }`}

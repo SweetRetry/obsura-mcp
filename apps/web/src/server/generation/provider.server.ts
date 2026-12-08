@@ -9,7 +9,7 @@ import {
 import env from "@env"
 import { storage } from "void/storage"
 
-import { outputIdOf, outputKey } from "./runs.server"
+import { outputIdOfUrl, outputKey } from "./runs.server"
 
 const REQUEST_MS = 240_000
 
@@ -19,10 +19,9 @@ const keyOf = (keyEnv: string) =>
   ({ ARK_API_KEY: env.ARK_API_KEY, TUZI_API_KEY: env.TUZI_API_KEY })[keyEnv]
 
 async function fileOf(url: string): Promise<Blob | { failed: string }> {
-  const parsed = new URL(url)
-  if (parsed.origin === new URL(env.BETTER_AUTH_URL).origin && parsed.pathname.startsWith("/f/")) {
-    const id = outputIdOf(parsed.pathname.slice(3))
-    const object = id && (await storage.get(outputKey(id)))
+  const id = outputIdOfUrl(url)
+  if (id) {
+    const object = await storage.get(outputKey(id))
     if (!object) return { failed: `${url} is not a stored output.` }
     return new Blob([await object.arrayBuffer()], { type: object.httpMetadata?.contentType })
   }
@@ -40,10 +39,12 @@ async function bodyOf(
     return { body: JSON.stringify(call.body.value), type: "application/json" }
   const form = new FormData()
   for (const [field, value] of Object.entries(call.body.fields)) form.append(field, value)
-  for (const file of call.body.files) {
-    const blob = await fileOf(file.url)
+  const blobs = await Promise.all(
+    call.body.files.map(async (file) => ({ field: file.field, blob: await fileOf(file.url) }))
+  )
+  for (const { field, blob } of blobs) {
     if ("failed" in blob) return blob
-    form.append(file.field, blob)
+    form.append(field, blob)
   }
   return { body: form }
 }

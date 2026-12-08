@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/app/page-header"
 import { PageShell } from "@/components/app/page-shell"
 
 export const Route = createFileRoute("/_app/models_/$modelId/guide")({
+  staleTime: Number.POSITIVE_INFINITY,
   loader: ({ params }) => {
     const model = modelOf(params.modelId)
     if (!model?.guide) throw notFound()

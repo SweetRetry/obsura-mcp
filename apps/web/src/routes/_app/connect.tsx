@@ -46,7 +46,10 @@ function uniqueGuides() {
   })
 }
 
+const GUIDES = uniqueGuides()
+
 export const Route = createFileRoute("/_app/connect")({
+  staleTime: 30_000,
   loader: () => connection(),
   head: () => ({ meta: [{ title: "Connect" }] }),
   component: Connect,
@@ -60,7 +63,7 @@ function Connect() {
     null,
     2
   )
-  const guides = uniqueGuides()
+  const guides = GUIDES
 
   return (
     <>
@@ -278,7 +281,9 @@ function RevokeButton({ clientId, name }: { clientId: string; name: string | nul
               await revokeClient({ data: { clientId } })
               setPending(false)
               toast.success("Client revoked")
-              await router.invalidate()
+              await router.invalidate({
+                filter: (match) => match.routeId === Route.id || match.routeId === "/_app/",
+              })
             }}
           >
             Revoke

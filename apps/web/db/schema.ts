@@ -54,7 +54,38 @@ export const generationTask = sqliteTable(
     index("generation_task_user_idx").on(table.userId, table.createdAt),
     index("generation_task_state_idx").on(table.state, table.createdAt),
     uniqueIndex("generation_task_client_key_idx").on(table.userId, table.clientKey),
+    index("generation_task_user_cost_idx").on(
+      table.userId,
+      table.createdAt,
+      table.model,
+      table.state,
+      table.quoteUsd,
+      table.costUsd,
+      table.lostRuns
+    ),
+    index("generation_task_user_model_idx").on(table.userId, table.model, table.createdAt),
+    index("generation_task_user_state_idx").on(table.userId, table.state, table.createdAt),
+    index("generation_task_user_client_idx").on(
+      table.userId,
+      table.clientId,
+      table.createdAt,
+      table.costUsd
+    ),
   ]
+)
+
+export const generationOutput = sqliteTable(
+  "generation_output",
+  {
+    id: text("id").primaryKey(),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => generationTask.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("generation_output_task_idx").on(table.taskId)]
 )
 
 export const switchedOff = sqliteTable(

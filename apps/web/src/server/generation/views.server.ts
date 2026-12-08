@@ -1,28 +1,41 @@
 import { generationTask } from "@db/schema"
+import type { Layer } from "@workspace/model-providers"
 import { and, count, db, desc, eq, gte, lt, or, sql, sum } from "void/db"
 
-import { runsOf, storedOf } from "./runs.server"
+import { outputUrl, runsOf } from "./runs.server"
 import type { TaskRow } from "./tasks.server"
 
-const EXT: Record<string, string> = {
-  "image/png": "png",
-  "image/jpeg": "jpg",
-  "image/webp": "webp",
-  "video/mp4": "mp4",
-  "audio/mpeg": "mp3",
-}
+export const COST_BASIS =
+  "Catalog list prices; CNY converted at the pinned rate. Not a provider invoice."
 
-export function taskView(task: TaskRow, origin: string) {
+export function taskView(task: TaskRow) {
   const runs = runsOf(task.providerRef)
-  const outputs = storedOf(task.providerRef).map((file) => ({
-    url: `${origin}/f/${file.id}.${EXT[file.mime] ?? "bin"}`,
-    mime: file.mime,
-    bytes: file.bytes,
-    width: file.width,
-    height: file.height,
-    durationMs: file.durationMs,
-    layer: file.layer,
-  }))
+  let pendingRuns = 0
+  const outputs: {
+    url: string
+    mime: string
+    bytes: number
+    width?: number
+    height?: number
+    durationMs?: number
+    layer?: Layer
+  }[] = []
+  for (const run of runs) {
+    if ("pending" in run) pendingRuns += 1
+    if ("stored" in run) {
+      for (const file of run.stored) {
+        outputs.push({
+          url: outputUrl(file),
+          mime: file.mime,
+          bytes: file.bytes,
+          width: file.width,
+          height: file.height,
+          durationMs: file.durationMs,
+          layer: file.layer,
+        })
+      }
+    }
+  }
   return {
     id: task.id,
     state: task.state,
@@ -32,7 +45,7 @@ export function taskView(task: TaskRow, origin: string) {
     params: task.params,
     references: task.references,
     runs: task.runs,
-    pendingRuns: runs.filter((run) => "pending" in run).length,
+    pendingRuns,
     outputs,
     failure: task.failure,
     quoteUsd: task.quoteUsd,
@@ -90,17 +103,36 @@ export const listTasks = (userId: string, filter: TaskFilter) =>
     .limit(Math.min(filter.limit ?? 20, 200))
     .offset(filter.offset ?? 0)
 
-export async function countTasks(userId: string, filter: TaskFilter) {
-  const [row] = await db.select({ n: count() }).from(generationTask).where(matching(userId, filter))
-  return row?.n ?? 0
-}
+export const countTasks = (userId: string, filter: TaskFilter) =>
+  db.select({ n: count() }).from(generationTask).where(matching(userId, filter))
 
 const day = sql<string>`strftime('%Y-%m-%d', ${generationTask.createdAt} / 1000, 'unixepoch')`
 const hour = sql<string>`strftime('%Y-%m-%dT%H:00:00Z', ${generationTask.createdAt} / 1000, 'unixepoch')`
 
-export async function hourlyCostReport(userId: string, range: Range) {
-  const where = inRange(userId, range)
-  return db
+const costColumns = {
+  tasks: count(),
+  succeeded: sql<number>`sum(case when ${generationTask.state} = 'succeeded' then 1 else 0 end)`,
+  failed: sql<number>`sum(case when ${generationTask.state} = 'failed' then 1 else 0 end)`,
+  open: sql<number>`sum(case when ${generationTask.state} in ('queued','running','confirming') then 1 else 0 end)`,
+  quotedUsd: sum(generationTask.quoteUsd).mapWith(Number),
+  costUsd: sum(generationTask.costUsd).mapWith(Number),
+  unpricedTasks: sql<number>`sum(case when ${generationTask.quoteUsd} is null then 1 else 0 end)`,
+  possiblyBilledRuns: sum(generationTask.lostRuns).mapWith(Number),
+}
+
+export type CostTotals = {
+  tasks: number
+  succeeded: number
+  failed: number
+  open: number
+  quotedUsd: number
+  costUsd: number
+  unpricedTasks: number
+  possiblyBilledRuns: number
+}
+
+export const hourlyCostQuery = (userId: string, range: Range) =>
+  db
     .select({
       hour,
       tasks: count(),
@@ -108,42 +140,61 @@ export async function hourlyCostReport(userId: string, range: Range) {
       costUsd: sum(generationTask.costUsd).mapWith(Number),
     })
     .from(generationTask)
-    .where(where)
+    .where(inRange(userId, range))
     .groupBy(hour)
     .orderBy(hour)
+
+export const costByModelQuery = (userId: string, range: Range) =>
+  db
+    .select({ model: generationTask.model, ...costColumns })
+    .from(generationTask)
+    .where(inRange(userId, range))
+    .groupBy(generationTask.model)
+    .orderBy(desc(sum(generationTask.costUsd)))
+
+export const costByDayQuery = (userId: string, range: Range) =>
+  db
+    .select({ day, ...costColumns })
+    .from(generationTask)
+    .where(inRange(userId, range))
+    .groupBy(day)
+    .orderBy(desc(day))
+
+export function summarizeCostRows(rows: CostTotals[]): CostTotals {
+  const totals: CostTotals = {
+    tasks: 0,
+    succeeded: 0,
+    failed: 0,
+    open: 0,
+    quotedUsd: 0,
+    costUsd: 0,
+    unpricedTasks: 0,
+    possiblyBilledRuns: 0,
+  }
+  for (const row of rows) {
+    totals.tasks += row.tasks
+    totals.succeeded += row.succeeded ?? 0
+    totals.failed += row.failed ?? 0
+    totals.open += row.open ?? 0
+    totals.quotedUsd += row.quotedUsd ?? 0
+    totals.costUsd += row.costUsd ?? 0
+    totals.unpricedTasks += row.unpricedTasks ?? 0
+    totals.possiblyBilledRuns += row.possiblyBilledRuns ?? 0
+  }
+  return totals
 }
 
 export async function costReport(userId: string, range: Range) {
-  const columns = {
-    tasks: count(),
-    succeeded: sql<number>`sum(case when ${generationTask.state} = 'succeeded' then 1 else 0 end)`,
-    failed: sql<number>`sum(case when ${generationTask.state} = 'failed' then 1 else 0 end)`,
-    open: sql<number>`sum(case when ${generationTask.state} in ('queued','running','confirming') then 1 else 0 end)`,
-    quotedUsd: sum(generationTask.quoteUsd).mapWith(Number),
-    costUsd: sum(generationTask.costUsd).mapWith(Number),
-    unpricedTasks: sql<number>`sum(case when ${generationTask.quoteUsd} is null then 1 else 0 end)`,
-    possiblyBilledRuns: sum(generationTask.lostRuns).mapWith(Number),
-  }
-  const where = inRange(userId, range)
-  const [totals] = await db.select(columns).from(generationTask).where(where)
-  const byModel = await db
-    .select({ model: generationTask.model, ...columns })
-    .from(generationTask)
-    .where(where)
-    .groupBy(generationTask.model)
-    .orderBy(desc(sum(generationTask.costUsd)))
-  const byDay = await db
-    .select({ day, ...columns })
-    .from(generationTask)
-    .where(where)
-    .groupBy(day)
-    .orderBy(desc(day))
+  const [byModel, byDay] = await db.batch([
+    costByModelQuery(userId, range),
+    costByDayQuery(userId, range),
+  ])
   return {
     currency: "USD",
-    basis: "Catalog list prices; CNY converted at the pinned rate. Not a provider invoice.",
+    basis: COST_BASIS,
     since: range.since?.toISOString() ?? null,
     until: range.until?.toISOString() ?? null,
-    totals,
+    totals: summarizeCostRows(byModel),
     byModel,
     byDay,
   }

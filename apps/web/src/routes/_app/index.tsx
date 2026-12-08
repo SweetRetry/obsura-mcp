@@ -1,9 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router"
+import { createFileRoute, Link, useHydrated } from "@tanstack/react-router"
 import { modelOf } from "@workspace/model-providers"
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card"
+import { Skeleton } from "@workspace/ui/components/skeleton"
 import {
   Table,
   TableBody,
@@ -19,6 +20,7 @@ import {
   PlugIcon,
   TerminalIcon,
 } from "lucide-react"
+import { lazy, Suspense } from "react"
 import { z } from "zod"
 
 import { CopyButton } from "@/components/app/copy-button"
@@ -27,10 +29,13 @@ import { PageShell } from "@/components/app/page-shell"
 import { RangePicker } from "@/components/app/range-picker"
 import { isOpen, TaskState } from "@/components/app/task-state"
 import { Thumb } from "@/components/app/thumb"
-import { SpendChart } from "@/components/ui/spend-chart"
 import { ModelSwatch, ShareMeter, SpendMix } from "@/components/ui/spend-mix"
 import { ago, modelName, runs, spend, usd } from "@/lib/format"
 import { consolePage } from "@/server/admin.functions"
+
+const LazySpendChart = lazy(() =>
+  import("@/components/ui/spend-chart").then((module) => ({ default: module.SpendChart }))
+)
 
 const MODALITY_LABEL = {
   image: "Image",
@@ -50,6 +55,7 @@ function ConsoleOverview() {
   const { hourly, totals, byModel, series, recent, platform } = Route.useLoaderData()
   const { days } = Route.useLoaderDeps()
   const navigate = Route.useNavigate()
+  const hydrated = useHydrated()
 
   const totalCost = totals?.costUsd ?? 0
   const totalTasks = totals?.tasks ?? 0
@@ -121,7 +127,13 @@ function ConsoleOverview() {
         <section className="grid gap-6 lg:grid-cols-12">
           <Card className="lg:col-span-8">
             <CardContent>
-              <SpendChart series={series} hourly={hourly} />
+              {hydrated ? (
+                <Suspense fallback={<Skeleton className="h-72 w-full" />}>
+                  <LazySpendChart series={series} hourly={hourly} />
+                </Suspense>
+              ) : (
+                <Skeleton className="h-72 w-full" />
+              )}
             </CardContent>
           </Card>
 
@@ -164,6 +176,8 @@ function ConsoleOverview() {
                           prompt={task.prompt}
                           outputs={task.outputs}
                           pending={isOpen(task.state)}
+                          thumbWidth={160}
+                          eager
                           className="size-10 shrink-0"
                         />
                         <div className="min-w-0 flex-1">

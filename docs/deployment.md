@@ -32,6 +32,28 @@ CLOUDFLARE_WORKERS_SUBDOMAIN=<your-subdomain> pnpm run deploy
 
 The app is served at `https://obsura.sweetretry.dev`, a Workers custom domain on the `sweetretry.dev` zone (`routes` in `apps/web/void.config.ts`). Cloudflare creates its DNS record and certificate. The former hostname, `obscura.sweetretry.dev`, stays routed so output links shared before the move keep working; sign-in and MCP clients use the new one. The `workers.dev` route is off, because `BETTER_AUTH_URL` is the OAuth issuer and the MCP resource, so the app must have one origin. The Worker keeps the name `void-media-mcp` so its D1 database and R2 bucket in `void.lock.json` stay bound.
 
+## Placement
+
+`placement.region` in `apps/web/void.config.ts` runs the Worker next to its D1 primary and R2 bucket, both in Hong Kong (`aws:ap-east-1`). Without it the Worker runs wherever a request lands. A browser routed into Amsterdam then paid about 230 ms for every D1 query, and a task page with seven queries took 2.1 s. Check the D1 primary's `served_by_colo` in a trace before you change the region.
+
+## Outputs domain
+
+Outputs are served straight from the R2 bucket at `https://files.obsura.sweetretry.dev`, an R2 custom domain, so Cloudflare's CDN caches them at the edge and no request runs the Worker. `OUTPUTS_URL` tells the app to hand out these links. Unset, it falls back to the Worker's `/f` route, which local dev uses and which keeps serving links handed out before.
+
+Zone rules on `sweetretry.dev`, all matching `http.host eq "files.obsura.sweetretry.dev"`, make the domain behave like `/f`:
+
+| Phase                             | Rule                                                                                                   |
+| :-------------------------------- | :----------------------------------------------------------------------------------------------------- |
+| `http_request_transform`          | Rewrite the path to `concat("/o/", substring(http.request.uri.path, 1, 33))`, the key `o/<id>`         |
+| `http_request_cache_settings`     | Cache at the edge for a year; `4xx` and `5xx` for 60 seconds                                           |
+| `http_response_headers_transform` | Set `x-content-type-options: nosniff` and `content-security-policy: sandbox`                           |
+| `http_response_headers_transform` | On `200`, set `cache-control: public, max-age=31536000, immutable`; otherwise `no-store`               |
+| `http_response_headers_transform` | With query `download`, set `content-disposition: attachment`, since `download` is ignored cross-origin |
+
+Thumbnails still come from the Worker (`/f/<id>.<ext>?w=160`), resized by the `IMAGES` binding and kept in the Worker's cache. Zone Image Transformations are off: the edge would save one round trip to Hong Kong per thumbnail, which a handful of admins don't need.
+
+The rewrite maps every path into `o/`, so nothing else in the bucket is reachable.
+
 ## Secrets and env
 
 `apps/web/env.ts` declares every value. Put local values in `apps/web/.env` and production values with `pnpm --filter web exec void secret put <NAME>`. `void secret list` shows what's set.
@@ -40,6 +62,7 @@ The app is served at `https://obsura.sweetretry.dev`, a Workers custom domain on
 | :----------------------------------------- | :------------------------------------------------------- |
 | `BETTER_AUTH_SECRET`                       | 32 random characters or more                             |
 | `BETTER_AUTH_URL`                          | `https://obsura.sweetretry.dev`                          |
+| `OUTPUTS_URL`                              | `https://files.obsura.sweetretry.dev`                    |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The Google OAuth client below                            |
 | `ADMIN_EMAILS`                             | The Google addresses allowed to sign in, comma-separated |
 | `ARK_API_KEY`, `TUZI_API_KEY`              | Provider keys                                            |
