@@ -56,14 +56,17 @@ export function outputIdOfUrl(url: string) {
 }
 
 const FETCH_TRIES = 3
+const FETCH_MS = 30_000
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function download(url: string): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
-    const response = await fetch(url).catch((error: unknown) => {
-      if (attempt === FETCH_TRIES) throw error
-      return null
-    })
+    const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS) }).catch(
+      (error: unknown) => {
+        if (attempt === FETCH_TRIES) throw error
+        return null
+      }
+    )
     if (response && (response.ok || (response.status < 500 && response.status !== 429)))
       return response
     if (attempt === FETCH_TRIES) return response!

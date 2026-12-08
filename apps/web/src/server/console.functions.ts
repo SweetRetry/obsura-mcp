@@ -21,7 +21,6 @@ import {
 
 const HOUR = 3_600_000
 const DAY = 86_400_000
-const RECENT_BUDGET_MS = 2_500
 
 const BUCKETS: Record<Bucket, { ms: number; keyOf: (iso: string) => string }> = {
   hour: { ms: HOUR, keyOf: (iso) => `${iso.slice(0, 13)}:00:00Z` },
@@ -76,7 +75,7 @@ export const consolePage = createServerFn()
       totals: summarizeCostRows(byModel),
       byModel,
       series,
-      recent: (await advance(recent, { within: RECENT_BUDGET_MS })).map(taskView),
+      recent: (await advance(recent, "request")).map(taskView),
       platform: {
         activeModels: models.filter((model) => isOn(off, model)).length,
         totalModels: models.length,

@@ -12,7 +12,6 @@ import { advance, taskOf } from "./generation/tasks.server"
 import { countTasks, listTasks, modelsUsedQuery, taskView } from "./generation/views.server"
 
 const PAGE = 25
-const PAGE_BUDGET_MS = 2_500
 
 export const tasksPage = createServerFn()
   .middleware([signedIn])
@@ -37,7 +36,7 @@ export const tasksPage = createServerFn()
       modelsUsedQuery(context.user.id),
       countTasks(context.user.id, filter),
     ])
-    const tasks = await advance(rows, { within: PAGE_BUDGET_MS })
+    const tasks = await advance(rows, "request")
     return {
       tasks: tasks.map(taskView),
       total: counted?.n ?? 0,
@@ -54,7 +53,7 @@ export const taskDetail = createServerFn()
     if (!found || found.userId !== context.user.id) return null
     const urls = [...new Set(found.references.map((reference) => reference.url))]
     const [[task], producers] = await Promise.all([
-      advance([found], { within: PAGE_BUDGET_MS }),
+      advance([found], "request"),
       Promise.all(urls.map(producerOf)),
     ])
     const producerIds = [...new Set(producers.filter((id) => id !== null))]

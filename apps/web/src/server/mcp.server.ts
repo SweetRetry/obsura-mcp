@@ -73,7 +73,10 @@ async function waitForBatch(
     const open = new Set(current.filter((task) => isOpen(task.state)).map((task) => task.id))
     const fresh = await tasksOf([...open])
     const byId = new Map(fresh.flatMap((task) => (task ? [[task.id, task]] : [])))
-    current = await advance(current.map((task) => byId.get(task.id) ?? task))
+    current = await advance(
+      current.map((task) => byId.get(task.id) ?? task),
+      "request"
+    )
     for (const task of current) if (open.has(task.id)) report(`Task ${task.id} is ${task.state}.`)
   }
   return current
@@ -367,7 +370,7 @@ export function mcpServer(caller: Caller) {
     const ids = taskId.split(",")
     const batch = await batchOf(ids)
     if (!batch) throw new ProtocolError(ProtocolErrorCode.InvalidParams, "No such task.")
-    return mcpTask(await advance(batch))
+    return mcpTask(await advance(batch, "request"))
   })
   server.server.setRequestHandler("tasks/cancel", taskIdParams, async () => {
     throw new ProtocolError(
@@ -495,7 +498,7 @@ export function mcpServer(caller: Caller) {
     const batch = await batchOf(task_ids)
     if (!batch) return refused("No such task.")
     const report = reporterOf(ctx)
-    const advanced = await advance(batch)
+    const advanced = await advance(batch, "request")
     const finalBatch =
       wait_seconds > 0 && advanced.some((task) => isOpen(task.state))
         ? await waitForBatch(advanced, wait_seconds, ctx, report)

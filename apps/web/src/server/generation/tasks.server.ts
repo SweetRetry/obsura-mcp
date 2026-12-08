@@ -245,7 +245,9 @@ export async function startTasks(taskIds: string[]): Promise<void> {
 const settleWithin = <T>(work: Promise<T>, ms: number, fallback: T) =>
   Promise.race([work, new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))])
 
-export function advance(tasks: TaskRow[], options: { within?: number } = {}): Promise<TaskRow[]> {
+const REQUEST_BUDGET_MS = 2_500
+
+export function advance(tasks: TaskRow[], pace: "request" | "cron"): Promise<TaskRow[]> {
   return Promise.all(
     tasks.map((task) => {
       if (!isOpen(task.state)) return task
@@ -253,9 +255,9 @@ export function advance(tasks: TaskRow[], options: { within?: number } = {}): Pr
         console.warn(`advance ${task.id}: ${String(error)}`)
         return task
       })
-      if (options.within === undefined) return work
+      if (pace === "cron") return work
       runInBackground(work)
-      return settleWithin(work, options.within, task)
+      return settleWithin(work, REQUEST_BUDGET_MS, task)
     })
   )
 }
@@ -378,7 +380,7 @@ export async function advanceDue(now = new Date()) {
     .limit(50)
   let cursor = 0
   const workers = Array.from({ length: Math.min(CRON_CONCURRENCY, due.length) }, async () => {
-    while (cursor < due.length) await advance([due[cursor++]!])
+    while (cursor < due.length) await advance([due[cursor++]!], "cron")
   })
   await Promise.all(workers)
 }
