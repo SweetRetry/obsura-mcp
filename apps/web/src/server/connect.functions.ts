@@ -16,7 +16,6 @@ export const connection = createServerFn()
           clientId: oauthClient.clientId,
           name: oauthClient.name,
           disabled: oauthClient.disabled,
-          registeredAt: oauthClient.createdAt,
           consentedAt: oauthConsent.createdAt,
         })
         .from(oauthConsent)
@@ -40,7 +39,6 @@ export const connection = createServerFn()
       tools: toolsOf(),
       clients: clients.map((client) => ({
         ...client,
-        registeredAt: client.registeredAt?.toISOString() ?? null,
         consentedAt: client.consentedAt?.toISOString() ?? null,
         lastUsed: byClient.get(client.clientId)?.lastUsed?.toISOString() ?? null,
         tasks: byClient.get(client.clientId)?.tasks ?? 0,
