@@ -42,6 +42,7 @@ export const tuziModels: MediaModel[] = [
   {
     id: "gpt-image-2",
     provider: "tuzi",
+    maker: "openai",
     name: "GPT Image 2",
     modality: "image",
     api: "openai-images",
@@ -52,6 +53,7 @@ export const tuziModels: MediaModel[] = [
   {
     id: "gpt-image-2.5-flare",
     provider: "tuzi",
+    maker: "openai",
     name: "GPT Image 2.5 Flare",
     modality: "image",
     api: "openai-images",
@@ -62,6 +64,7 @@ export const tuziModels: MediaModel[] = [
   {
     id: "gpt-image-2.5-sunburst",
     provider: "tuzi",
+    maker: "openai",
     name: "GPT Image 2.5 Sunburst",
     modality: "image",
     api: "openai-images",
@@ -72,6 +75,7 @@ export const tuziModels: MediaModel[] = [
   {
     id: "gpt-image-2.6-flare",
     provider: "tuzi",
+    maker: "openai",
     name: "GPT Image 2.6 Flare",
     modality: "image",
     api: "openai-images",
@@ -85,6 +89,7 @@ export const tuziModels: MediaModel[] = [
   {
     id: "gpt-image-2.6-sunburst",
     provider: "tuzi",
+    maker: "openai",
     name: "GPT Image 2.6 Sunburst",
     modality: "image",
     api: "openai-images",
@@ -98,6 +103,7 @@ export const tuziModels: MediaModel[] = [
   {
     id: "gemini-nano-banana-3",
     provider: "tuzi",
+    maker: "google",
     name: "Nano Banana 3",
     modality: "image",
     api: "gemini-image",
@@ -137,6 +143,7 @@ export const tuziModels: MediaModel[] = [
   {
     id: "mj-imagine",
     provider: "tuzi",
+    maker: "midjourney",
     name: "Midjourney",
     modality: "image",
     api: "midjourney",
@@ -149,6 +156,7 @@ export const tuziModels: MediaModel[] = [
   {
     id: "MiniMax-H3",
     provider: "tuzi",
+    maker: "minimax",
     name: "MiniMax-H3",
     modality: "video",
     api: "minimax-video",
@@ -168,6 +176,7 @@ export const tuziModels: MediaModel[] = [
   {
     id: "chirp-hawk",
     provider: "tuzi",
+    maker: "suno",
     name: "Suno v6",
     modality: "audio",
     api: "suno-music",

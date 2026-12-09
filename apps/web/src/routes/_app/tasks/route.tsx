@@ -37,6 +37,7 @@ import {
 import { useEffect, useState } from "react"
 import { z } from "zod"
 
+import { ModelLabel } from "@/components/app/model-label"
 import { PageHeader } from "@/components/app/page-header"
 import { PageShell } from "@/components/app/page-shell"
 import { Pager } from "@/components/app/pager"
@@ -44,7 +45,7 @@ import { TaskListProvider, useTaskList } from "@/components/app/task-list-contex
 import { STATE_LABEL, TaskState } from "@/components/app/task-state"
 import { isOpen, type State, TASK_STATES } from "@/lib/task-states"
 import { Thumb } from "@/components/app/thumb"
-import { ago, modelName, usd } from "@/lib/format"
+import { ago, usd } from "@/lib/format"
 import { tasksPage } from "@/server/tasks.functions"
 
 const ALL = "all"
@@ -188,14 +189,14 @@ function Tasks() {
           >
             <SelectTrigger aria-label="Model" className="w-44">
               <SelectValue>
-                {(value: string) => (value === ALL ? "All models" : modelName(value))}
+                {(value: string) => (value === ALL ? "All models" : <ModelLabel id={value} />)}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ALL}>All models</SelectItem>
               {models.map((model) => (
                 <SelectItem key={model} value={model}>
-                  {modelName(model)}
+                  <ModelLabel id={model} />
                 </SelectItem>
               ))}
             </SelectContent>
@@ -334,7 +335,7 @@ function TaskTable({ tasks }: { tasks: Task[] }) {
                 </Link>
               </TableCell>
               <TableCell>
-                <span className="text-muted-foreground">{modelName(task.model)}</span>
+                <ModelLabel id={task.model} className="text-muted-foreground" />
               </TableCell>
               <TableCell>
                 <TaskState state={task.state} />
@@ -381,9 +382,7 @@ function TaskGrid({ tasks }: { tasks: Task[] }) {
                 {task.prompt}
               </p>
               <div className="mt-auto flex items-center justify-between gap-2 pt-1">
-                <span className="min-w-0 truncate text-xs text-muted-foreground">
-                  {modelName(task.model)}
-                </span>
+                <ModelLabel id={task.model} className="text-xs text-muted-foreground" />
                 {task.state === "succeeded" ? (
                   <span className="shrink-0 text-xs text-subtle-foreground tabular-nums">
                     {ago(task.createdAt)}

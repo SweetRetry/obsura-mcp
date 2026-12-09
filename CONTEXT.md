@@ -10,6 +10,7 @@
 - **Lost run.** A run whose outcome is unknown (timeout, 5xx, worker died). The provider may have billed it; the audit counts it as possibly billed.
 - **Confirming.** A task with a lost run whose provider task may still deliver; it keeps polling for 24 hours.
 - **Admin.** An account signed in with a Google address listed in `ADMIN_EMAILS`. Each admin has its own tasks, costs and MCP clients; the Models switches are shared. MCP clients act for an admin after it consents.
+- **Maker.** The company that built a model (OpenAI, Google, ByteDance), set as `maker` on its catalog entry and shown as a logo beside the model's name. Not the provider whose API serves it: Tu-zi serves models from several makers. _Avoid_: vendor, brand.
 - **Mode.** One way of calling a provider model that takes its own inputs, controls or price, listed as its own catalog entry with its own id (Seedream 5.5 Layers, Seedance 2.5 Edit). Its controls keep the shared param keys. _Avoid_: variant.
 - **Model card.** What `get_model` returns for one model and `obsura://models/<id>` serves: its params as JSON Schema, reference roles and limits, max runs, price and guide, all derived from the catalog entry. _Avoid_: model detail, schema (that is one part of it).
 - **Guide.** The prompt-writing Markdown a catalog entry may carry, in `packages/model-providers/src/guides`, shown at the end of its model card. The modes of one model share one guide.

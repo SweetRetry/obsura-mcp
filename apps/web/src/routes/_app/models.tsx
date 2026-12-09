@@ -19,7 +19,7 @@ import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@workspace/ui/components/card"
@@ -63,6 +63,7 @@ import { toast } from "sonner"
 import { z } from "zod"
 
 import { CopyButton } from "@/components/app/copy-button"
+import { MAKERS, ModelLogo } from "@/components/app/model-label"
 import { PageHeader } from "@/components/app/page-header"
 import { PageShell } from "@/components/app/page-shell"
 import { modelsPage, switchEntry } from "@/server/models.functions"
@@ -393,76 +394,102 @@ function ModelCard({
   const ModalityIcon = MODALITY_ICON[model.modality]
   const active = on && !held
   const inputs = inputsOf(model)
+  const shown = inputs.slice(0, MAX_CHIPS)
+  const hidden = inputs.length - shown.length
 
   return (
     <Sheet>
       <Card variant={active ? "interactive" : "muted"} className="relative h-full">
-        <CardHeader className="gap-1.5">
-          <CardTitle className="text-sm font-medium">
-            <SheetTrigger
-              render={
-                <button
-                  type="button"
-                  className="text-left text-foreground outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-                >
-                  {model.name}
-                </button>
-              }
-            />
-          </CardTitle>
-          <CardDescription className="truncate text-xs">
-            {inputs.length > 0 ? inputs.join(", ") : `Text to ${model.modality}`}
-          </CardDescription>
+        <CardHeader>
+          <div className="flex min-w-0 items-start gap-3">
+            <ModelLogo maker={model.maker} className="mt-0.5 size-5" />
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <CardTitle className="truncate text-sm font-medium">
+                <SheetTrigger
+                  render={
+                    <button
+                      type="button"
+                      className="max-w-full truncate text-left text-foreground outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                    >
+                      {model.name}
+                    </button>
+                  }
+                />
+              </CardTitle>
+              <span className="truncate text-xs text-muted-foreground">
+                {MAKERS[model.maker].name}
+              </span>
+            </div>
+          </div>
           <CardAction className="relative z-10">
-            <EntrySwitch kind="model" id={model.id} name={model.name} on={on} held={held} />
+            <div className="flex flex-col items-end gap-1">
+              <EntrySwitch kind="model" id={model.id} name={model.name} on={on} held={held} />
+              {held && <Badge variant="secondary">Provider off</Badge>}
+              {missingKey && <Badge variant="warning">No key</Badge>}
+            </div>
           </CardAction>
         </CardHeader>
 
-        <CardContent className="mt-auto flex items-center justify-between gap-3 pt-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <Badge variant="outline">
-              <ModalityIcon data-icon="inline-start" />
-              {KINDS[model.modality]}
+        <CardContent className="flex flex-wrap gap-1.5">
+          <Badge variant="outline">
+            <ModalityIcon data-icon="inline-start" />
+            {KINDS[model.modality]}
+          </Badge>
+          {shown.map((input) => (
+            <Badge key={input} variant="secondary">
+              {input}
             </Badge>
+          ))}
+          {hidden > 0 && (
+            <Badge variant="secondary" title={inputs.slice(MAX_CHIPS).join(", ")}>
+              +{hidden}
+            </Badge>
+          )}
+        </CardContent>
+
+        <CardFooter className="mt-auto justify-between gap-3">
+          <span className="shrink-0 font-mono text-sm text-foreground tabular-nums">
+            {priceLine(model)}
+          </span>
+          <div className="flex min-w-0 items-center gap-2">
             <span className="truncate text-xs text-subtle-foreground">{providerName}</span>
-            {held && <Badge variant="secondary">Provider off</Badge>}
-            {missingKey && <Badge variant="warning">No key</Badge>}
             {model.guide && (
               <Link
                 to="/models/$modelId/guide"
                 params={{ modelId: model.id }}
                 aria-label={`${model.name} prompt guide`}
-                className="relative z-10 inline-flex items-center text-muted-foreground transition-colors hover:text-primary"
+                className="relative z-10 inline-flex shrink-0 items-center text-muted-foreground transition-colors hover:text-primary"
               >
                 <BookOpenIcon className="size-3.5" />
               </Link>
             )}
           </div>
-          <span className="shrink-0 font-mono text-xs text-foreground tabular-nums">
-            {priceLine(model)}
-          </span>
-        </CardContent>
+        </CardFooter>
       </Card>
 
       <SheetContent className="overflow-y-auto">
         <SheetHeader>
-          <SheetTitle>{model.name}</SheetTitle>
+          <SheetTitle className="flex items-center gap-2">
+            <ModelLogo maker={model.maker} className="size-4" />
+            {model.name}
+          </SheetTitle>
           <SheetDescription className="flex items-center gap-2 pt-1">
             <Badge variant="outline">{KINDS[model.modality]}</Badge>
-            <span>{providerName}</span>
           </SheetDescription>
         </SheetHeader>
-        <Details model={model} on={on} held={held} />
+        <Details model={model} providerName={providerName} on={on} held={held} />
       </SheetContent>
     </Sheet>
   )
 }
 
+const MAX_CHIPS = 3
+
 function priceLine(model: MediaModel) {
   const defaults = defaultsOf(model.params)
   const rates = model.price?.rates
   if (model.price?.per === "minute" && rates && !("by" in rates))
-    return <span className="whitespace-nowrap">{dollars(usdOf(rates))}/min</span>
+    return <PerUnit amount={dollars(usdOf(rates))} unit="min" />
   const key =
     (rates && "by" in rates && rates.by) || (model.modality === "video" ? "resolution" : "quality")
   const spec = model.params[key]
@@ -474,16 +501,24 @@ function priceLine(model: MediaModel) {
       return run === null || !per ? [] : [run / per]
     })
     .sort((x, y) => x - y)
-  if (usd.length === 0) return "—"
+  if (usd.length === 0)
+    return (
+      <span className="font-sans text-xs text-muted-foreground">
+        {model.price ? "Priced by input" : "No list price"}
+      </span>
+    )
   const low = usd[0]!
   const high = usd[usd.length - 1]!
   const range = low === high ? dollars(low) : `${dollars(low)}–${dollars(high)}`
-  return (
-    <span className="whitespace-nowrap">
-      {range}/{UNIT[model.modality]}
-    </span>
-  )
+  return <PerUnit amount={range} unit={UNIT[model.modality]} />
 }
+
+const PerUnit = ({ amount, unit }: { amount: string; unit: string }) => (
+  <span className="whitespace-nowrap">
+    {amount}
+    <span className="text-xs text-muted-foreground">/{unit}</span>
+  </span>
+)
 
 const UNIT = { image: "img", video: "s", audio: "track" } as const
 
@@ -509,7 +544,17 @@ const inputsOf = (model: MediaModel) =>
     .filter((capability) => !capability.startsWith("text-to-"))
     .map((capability) => CAPABILITIES[capability] ?? capability)
 
-function Details({ model, on, held }: { model: MediaModel; on: boolean; held: boolean }) {
+function Details({
+  model,
+  providerName,
+  on,
+  held,
+}: {
+  model: MediaModel
+  providerName: string
+  on: boolean
+  held: boolean
+}) {
   const controls = controlsOf(model.params)
   return (
     <div className="flex flex-col gap-6 p-4">
@@ -526,6 +571,16 @@ function Details({ model, on, held }: { model: MediaModel; on: boolean; held: bo
         </span>
         <EntrySwitch kind="model" id={model.id} name={model.name} on={on} held={held} />
       </div>
+
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-border/60 pt-4 text-xs">
+        <dt className="text-muted-foreground">Maker</dt>
+        <dd className="flex items-center justify-end gap-1.5 text-foreground">
+          <ModelLogo maker={model.maker} />
+          {MAKERS[model.maker].name}
+        </dd>
+        <dt className="text-muted-foreground">Provider</dt>
+        <dd className="text-right text-foreground">{providerName}</dd>
+      </dl>
 
       {controls.length > 0 && (
         <section className="flex flex-col gap-2.5 border-t border-border/60 pt-4">

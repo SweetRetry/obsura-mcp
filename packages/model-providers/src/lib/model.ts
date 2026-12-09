@@ -42,10 +42,13 @@ export type ApiId =
 
 export type Mode = "layers" | "edit"
 
+export type Maker = "openai" | "google" | "midjourney" | "minimax" | "suno" | "bytedance"
+
 type Entry = {
   id: string
   apiModel?: string
   provider: ProviderId
+  maker: Maker
   name: string
 }
 

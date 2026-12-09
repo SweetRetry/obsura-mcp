@@ -23,6 +23,7 @@ import {
 import { lazy, Suspense } from "react"
 import { z } from "zod"
 
+import { ModelLabel } from "@/components/app/model-label"
 import { CopyButton } from "@/components/app/copy-button"
 import { PageHeader } from "@/components/app/page-header"
 import { PageShell } from "@/components/app/page-shell"
@@ -186,9 +187,7 @@ function ConsoleOverview() {
                             {task.prompt}
                           </p>
                           <div className="mt-0.5 flex items-center justify-between gap-2">
-                            <span className="truncate text-xs text-muted-foreground">
-                              {modelName(task.model)}
-                            </span>
+                            <ModelLabel id={task.model} className="text-xs text-muted-foreground" />
                             {task.state === "succeeded" ? (
                               <span className="shrink-0 text-xs text-subtle-foreground tabular-nums">
                                 {ago(task.createdAt)}
@@ -306,7 +305,7 @@ function ConsoleOverview() {
                             className="inline-flex items-center gap-2.5 font-medium text-foreground outline-none after:absolute after:inset-0 focus-visible:underline"
                           >
                             <ModelSwatch index={index} />
-                            <span>{modelName(row.model)}</span>
+                            <ModelLabel id={row.model} />
                             <ArrowUpRightIcon className="size-3.5 text-subtle-foreground opacity-0 transition-opacity group-hover:opacity-100" />
                           </Link>
                         </TableCell>

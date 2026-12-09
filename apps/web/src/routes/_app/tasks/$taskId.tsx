@@ -13,6 +13,7 @@ import {
 import { motion } from "motion/react"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 
+import { ModelLabel } from "@/components/app/model-label"
 import { CopyButton } from "@/components/app/copy-button"
 import { LocalTime } from "@/components/app/local-time"
 import { MediaPreview } from "@/components/app/media-preview"
@@ -290,7 +291,9 @@ function TaskFacts() {
       )}
 
       <Facts title="Details">
-        <Row label="Model">{modelName(task.model)}</Row>
+        <Row label="Model">
+          <ModelLabel id={task.model} />
+        </Row>
         {task.runs > 1 && <Row label="Runs">{task.runs}</Row>}
         <Row label="Client">{clientName ?? "—"}</Row>
         <Row label="Created">

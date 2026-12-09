@@ -62,6 +62,7 @@ function seedance(family: SeedanceFamily): MediaModel[] {
   const { id, name, resolutions, maxDuration, maxReferences, taskTypes, guide } = family
   const shared = {
     provider: "bytedance",
+    maker: "bytedance",
     modality: "video",
     api: "ark-video",
     maxReferences,
@@ -114,6 +115,7 @@ export const bytedanceModels: MediaModel[] = [
   {
     id: "doubao-seedream-5-5-261028",
     provider: "bytedance",
+    maker: "bytedance",
     name: "Seedream 5.5",
     modality: "image",
     api: "ark-images",
@@ -132,6 +134,7 @@ export const bytedanceModels: MediaModel[] = [
     apiModel: "doubao-seedream-5-5-261028",
     mode: "layers",
     provider: "bytedance",
+    maker: "bytedance",
     name: "Seedream 5.5 Layers",
     modality: "image",
     api: "ark-images",
@@ -203,6 +206,7 @@ export const bytedanceModels: MediaModel[] = [
   {
     id: "doubao-seed-audio-1-5-261128",
     provider: "bytedance",
+    maker: "bytedance",
     name: "Seed Audio 1.5",
     modality: "audio",
     api: "ark-audio",
