@@ -79,11 +79,18 @@ const randomId = () =>
     b.toString(16).padStart(2, "0")
   ).join("")
 
+function bytesOfBase64(base64: string): Uint8Array {
+  const binary = atob(base64)
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index)
+  return bytes
+}
+
 async function store(taskId: string, output: Output): Promise<Stored> {
   let bytes: Uint8Array
   let mime: string
   if (output.asset.kind === "inline") {
-    bytes = Uint8Array.from(atob(output.asset.base64), (char) => char.charCodeAt(0))
+    bytes = bytesOfBase64(output.asset.base64)
     mime = output.asset.mime
   } else {
     const response = await download(output.asset.url)
