@@ -5,6 +5,14 @@ import { storage } from "void/storage"
 import { edgeCache, runInBackground } from "@/server/edge-cache.server"
 import { outputIdOf, outputKey } from "@/server/generation/runs.server"
 
+declare global {
+  namespace Cloudflare {
+    interface Env {
+      IMAGES: ImagesBinding
+    }
+  }
+}
+
 const IMMUTABLE = "public, max-age=31536000, immutable"
 const THUMB_WIDTHS = new Set([160, 480, 1024])
 const TRANSFORMABLE = new Set(["image/png", "image/jpeg", "image/webp", "image/avif"])

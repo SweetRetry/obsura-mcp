@@ -8,7 +8,7 @@ Every MCP tool's name, description and input schema sit in the client's context 
 
 ## Decision
 
-- The tools are seven fixed verbs: `list_models`, `get_model`, `generate`, `get_tasks`, `view_output`, `list_tasks`, `cost_report`. A new model, mode or param never adds a tool or a schema field.
+- The tools are six fixed verbs: `list_models`, `get_model`, `generate`, `get_tasks`, `list_tasks`, `cost_report`. A new model, mode or param never adds a tool or a schema field.
 - A new operation (edit a video, split an image into layers, upscale) is a mode: its own catalog entry, found in `list_models` by capability.
 - Discovery is two-level. `list_models` is a compact index (id, name, modality, capabilities, run price). `get_model` returns model cards on demand: the params as JSON Schema derived from the catalog, reference rules, price and guide. A guide shared by several models is printed once per call.
 - `generate` takes `params` as a plain record. The server checks it against the model's catalog entry, the same data the card is derived from.
@@ -19,4 +19,5 @@ Every MCP tool's name, description and input schema sit in the client's context 
 
 - **One tool per model or per operation.** Precise schemas, but the tool list grows with the catalog.
 - **Code mode (a search tool plus an execute tool that runs code against an API).** Fits APIs with thousands of operations. Here the operations stay few and the catalog is what grows, so a sandbox buys nothing.
+- **A `view_output` tool that returns image previews.** Dropped 2026-12-09: every client in use is an agent with a shell that can download the public output URL and read the image itself.
 - **Changing the tool list at runtime (`tools/list_changed`).** Clients cache the list and support varies; the card gives the same precision without it.
