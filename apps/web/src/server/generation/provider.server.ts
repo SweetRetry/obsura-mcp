@@ -1,5 +1,4 @@
 import {
-  answerOf,
   apiOf,
   type HttpCall,
   type MediaModel,
@@ -76,7 +75,7 @@ async function send(model: MediaModel, call: HttpCall): Promise<{ ok: unknown } 
   if (!response.ok)
     return { state: "failed", reason: `${provider.name} refused it: ${errorOf(text)}` }
   try {
-    return { ok: answerOf(call, text) }
+    return { ok: JSON.parse(text) }
   } catch {
     return { state: "failed", reason: `${provider.name} sent an unreadable answer.` }
   }

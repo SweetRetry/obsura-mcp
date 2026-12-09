@@ -3,7 +3,7 @@ import { apiModelOf } from "../lib/model"
 
 import { type Adapter, json, unreadable } from "./api"
 
-const chunk = z.object({
+const response = z.object({
   candidates: z
     .array(
       z.object({
@@ -21,7 +21,6 @@ const chunk = z.object({
     )
     .optional(),
   promptFeedback: z.object({ blockReason: z.string() }).optional(),
-  error: z.object({ message: z.string() }).optional(),
 })
 
 export const geminiImage: Adapter = {
@@ -29,8 +28,7 @@ export const geminiImage: Adapter = {
     const aspectRatio = params.aspectRatio === "adaptive" ? undefined : params.aspectRatio
     return {
       method: "POST",
-      path: `/v1beta/models/${apiModelOf(model)}:streamGenerateContent?alt=sse`,
-      answer: "sse",
+      path: `/v1beta/models/${apiModelOf(model)}:generateContent`,
       body: json({
         contents: [
           {
@@ -54,12 +52,9 @@ export const geminiImage: Adapter = {
     }
   },
   read(body) {
-    const parsed = z.array(chunk).safeParse(body)
+    const parsed = response.safeParse(body)
     if (!parsed.success) return unreadable("Gemini", parsed.error)
-    const chunks = parsed.data
-    const error = chunks.find((each) => each.error)?.error
-    if (error) return { state: "failed", reason: error.message }
-    const candidates = chunks.flatMap((each) => each.candidates ?? [])
+    const { candidates = [], promptFeedback } = parsed.data
     const results = candidates.flatMap((candidate) =>
       (candidate.content?.parts ?? []).flatMap(({ inlineData }) =>
         inlineData
@@ -76,10 +71,7 @@ export const geminiImage: Adapter = {
       )
     )
     if (results.length) return { state: "done", result: { type: "image", results } }
-    const reason =
-      chunks.find((each) => each.promptFeedback)?.promptFeedback?.blockReason ??
-      candidates.find((candidate) => candidate.finishReason)?.finishReason ??
-      "No image"
+    const reason = promptFeedback?.blockReason ?? candidates[0]?.finishReason ?? "No image"
     return { state: "failed", reason }
   },
 }

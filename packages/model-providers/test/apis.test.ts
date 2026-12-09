@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vite-plus/test"
 
-import {
-  answerOf,
-  apiOf,
-  type GenerationInput,
-  type MediaModel,
-  models,
-  resolveInput,
-} from "../src/index.ts"
+import { apiOf, type GenerationInput, type MediaModel, models, resolveInput } from "../src/index.ts"
 
 const model = (name: string) => {
   const found = models.find((entry) => entry.name === name)
@@ -135,8 +128,7 @@ describe("one product input, each provider's spelling", () => {
     const banner = { prompt: "a cat", params: { aspectRatio: "8:1", resolution: "8K" } } as const
     expect(callFor(model("Nano Banana 3"), banner)).toEqual({
       method: "POST",
-      path: "/v1beta/models/gemini-nano-banana-3:streamGenerateContent?alt=sse",
-      answer: "sse",
+      path: "/v1beta/models/gemini-nano-banana-3:generateContent",
       body: {
         kind: "json",
         value: {
@@ -268,36 +260,19 @@ describe("every provider's answer, one result shape", () => {
     })
   })
 
-  it("reads Gemini's event stream: image parts, a blocked prompt and an error event", () => {
-    const target = model("Nano Banana 3")
-    const call = callFor(target, { prompt: "a cat" })
-    const readStream = (...events: unknown[]) =>
-      apiOf(target).read(
-        answerOf(
-          call,
-          [": ping", ...events.map((event) => `data: ${JSON.stringify(event)}`)].join("\n\n")
-        )
-      )
+  it("reads Gemini's inline parts and a blocked prompt", () => {
+    const api = apiOf(model("Nano Banana 3"))
     const part = { inlineData: { mimeType: "image/png", data: "iVBOR" } }
-    expect(
-      readStream(
-        { candidates: [{ content: { parts: [{}] } }] },
-        { candidates: [{ content: { parts: [part] } }] }
-      )
-    ).toEqual({
+    expect(api.read({ candidates: [{ content: { parts: [{}, part] } }] })).toEqual({
       state: "done",
       result: {
         type: "image",
         results: [{ asset: { kind: "inline", mime: "image/png", base64: "iVBOR" } }],
       },
     })
-    expect(readStream({ promptFeedback: { blockReason: "SAFETY" } })).toEqual({
+    expect(api.read({ promptFeedback: { blockReason: "SAFETY" } })).toEqual({
       state: "failed",
       reason: "SAFETY",
-    })
-    expect(readStream({ error: { message: "Invalid request.", code: 400 } })).toEqual({
-      state: "failed",
-      reason: "Invalid request.",
     })
   })
 

@@ -22,5 +22,4 @@ const ADAPTERS: Record<ApiId, Adapter> = {
 
 export const apiOf = (model: MediaModel): Adapter => ADAPTERS[model.api]
 
-export { answerOf } from "./api"
 export type { Adapter, Body, HttpCall } from "./api"
