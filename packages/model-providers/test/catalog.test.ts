@@ -67,6 +67,10 @@ describe("price", () => {
     )
   })
 
+  it("quotes Nano Banana 3 per image at the resolution asked for", () => {
+    expect(quoteOf(named("Nano Banana 3"), { resolution: "8K" }, 2).usd).toBeCloseTo(0.6804)
+  })
+
   it("bills Midjourney per task, whatever it delivers", () => {
     expect(costOf(named("Midjourney"), {}, { runs: 1, outputs: 4 })).toBeCloseTo(cny(0.15))
   })

@@ -13,12 +13,14 @@ export const ASPECT_RATIOS = [
 
 export type AspectRatio = (typeof ASPECT_RATIOS)[number]
 
-export type Shape = AspectRatio | "adaptive"
+export type BannerRatio = "4:1" | "1:4" | "8:1" | "1:8"
+
+export type Shape = AspectRatio | BannerRatio | "adaptive"
 
 export const ratioOf = (shape: Shape | undefined): AspectRatio | undefined =>
-  shape === "adaptive" ? undefined : shape
+  ASPECT_RATIOS.find((ratio) => ratio === shape)
 
-export type Resolution = "1K" | "1.5K" | "2K" | "4K" | "480p" | "720p" | "768p" | "1080p"
+export type Resolution = "1K" | "1.5K" | "2K" | "4K" | "8K" | "480p" | "720p" | "768p" | "1080p"
 
 export type Quality = "low" | "medium" | "high" | "xhigh" | "max"
 

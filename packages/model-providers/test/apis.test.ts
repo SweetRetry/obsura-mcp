@@ -124,21 +124,29 @@ describe("one product input, each provider's spelling", () => {
     })
   })
 
-  it("sends Gemini `imageConfig.aspectRatio` with the model in the path", () => {
-    expect(callFor(model("Nano Banana 2.1"), wide)).toEqual({
+  it("sends Gemini a banner ratio and 8K as `imageConfig`, with the model in the path", () => {
+    const banner = { prompt: "a cat", params: { aspectRatio: "8:1", resolution: "8K" } } as const
+    expect(callFor(model("Nano Banana 3"), banner)).toEqual({
       method: "POST",
-      path: "/v1beta/models/gemini-nano-banana-2.1:generateContent",
+      path: "/v1beta/models/gemini-nano-banana-3:generateContent",
       body: {
         kind: "json",
         value: {
           contents: [{ role: "user", parts: [{ text: "a cat" }] }],
           generationConfig: {
             responseModalities: ["IMAGE"],
-            imageConfig: { aspectRatio: "16:9", imageSize: "1K" },
+            imageConfig: { aspectRatio: "8:1", imageSize: "8K" },
           },
         },
       },
     })
+  })
+
+  it("leaves Gemini's ratio to the model when adaptive, so an edit keeps its input's shape", () => {
+    const body = callFor(model("Nano Banana 3"), { prompt: "a cat" }).body as {
+      value: { generationConfig: { imageConfig: unknown } }
+    }
+    expect(body.value.generationConfig.imageConfig).toEqual({ imageSize: "1K" })
   })
 
   it("passes Midjourney the user's own flags and refuses product controls", () => {
@@ -253,7 +261,7 @@ describe("every provider's answer, one result shape", () => {
   })
 
   it("reads Gemini's inline parts and a blocked prompt", () => {
-    const api = apiOf(model("Nano Banana 2.1"))
+    const api = apiOf(model("Nano Banana 3"))
     const part = { inlineData: { mimeType: "image/png", data: "iVBOR" } }
     expect(api.read({ candidates: [{ content: { parts: [{}, part] } }] })).toEqual({
       state: "done",
