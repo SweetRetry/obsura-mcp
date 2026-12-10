@@ -3,6 +3,7 @@ import {
   hasCapability,
   type MediaModality,
   type MediaModel,
+  needsSourceOf,
   promptUseOf,
 } from "./model"
 import { defaultsOf, type ParamKey, type Params } from "./params"
@@ -24,6 +25,8 @@ const GUIDE_CAPABILITIES: Capability[] = [
   "multi-reference",
   "layer-decomposition",
   "upscale",
+  "svg",
+  "video-to-image",
   "reference-to-video",
   "video-edit",
   "video-extend",
@@ -64,9 +67,10 @@ function capabilitiesFor(model: MediaModel, reference: Reference, guides: number
       ? ["reference-to-video", "video-edit", "video-extend"]
       : ["reference-to-video"]
   }
+  if (mediaOf(reference) === "video") return ["video-to-image"]
   return guides > 1
     ? ["multi-reference"]
-    : ["image-edit", "multi-reference", "layer-decomposition", "upscale"]
+    : ["image-edit", "multi-reference", "layer-decomposition", "upscale", "svg"]
 }
 
 function checkParam(model: MediaModel, key: ParamKey, value: unknown): string | null {
@@ -111,8 +115,9 @@ export function resolveInput(model: MediaModel, input: GenerationInput): Checked
       issues.push({ path, message: `${reference.mime} is not image, video or audio` })
       return
     }
-    if (model.modality === "image" && mediaOf(reference) !== "image") {
-      issues.push({ path, message: `${model.name} takes only image references` })
+    if (model.modality === "image" && mediaOf(reference) === "audio") {
+      issues.push({ path, message: `${model.name} takes no audio references` })
+      return
     }
     const needs = capabilitiesFor(model, reference, guides)
     if (!needs.some((capability) => hasCapability(model, capability))) {
@@ -123,7 +128,7 @@ export function resolveInput(model: MediaModel, input: GenerationInput): Checked
   if (has("last-frame") && !has("first-frame")) {
     issues.push({ path: "references", message: "a last frame needs a first frame" })
   }
-  if (model.mode && !references.length) {
+  if (needsSourceOf(model) && !references.length) {
     issues.push({ path: "references", message: `${model.name} needs a reference to work on` })
   }
   if (model.framesAlone && (has("first-frame") || has("last-frame")) && has("reference")) {

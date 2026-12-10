@@ -37,6 +37,7 @@ export type Params = {
   lastFrame: boolean
   watermark: boolean
   transparent: boolean
+  webSearch: boolean
   layers: number
   textRecognition: boolean
 }
@@ -71,6 +72,7 @@ export const PARAMS: { [K in ParamKey]: { label: string; widget: Widget; unit?: 
   layers: { label: "Layers", widget: "slider" },
   textRecognition: { label: "Text recognition", widget: "toggle" },
   transparent: { label: "Transparent", widget: "toggle" },
+  webSearch: { label: "Web search", widget: "toggle" },
   audio: { label: "Audio", widget: "toggle" },
   lastFrame: { label: "Last frame image", widget: "toggle" },
   watermark: { label: "Watermark", widget: "toggle" },

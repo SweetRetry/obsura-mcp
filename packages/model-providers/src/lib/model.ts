@@ -11,6 +11,8 @@ export type ImageCapability =
   | "mask-edit"
   | "layer-decomposition"
   | "upscale"
+  | "svg"
+  | "video-to-image"
   | "web-search"
 
 export type VideoCapability =
@@ -41,7 +43,7 @@ export type ApiId =
   | "minimax-video"
   | "suno-music"
 
-export type Mode = "layers" | "edit" | "upscale"
+export type Mode = "layers" | "edit" | "upscale" | "svg" | "transparent"
 
 export type Maker = "openai" | "google" | "midjourney" | "minimax" | "suno" | "bytedance"
 
@@ -75,11 +77,16 @@ export const maxRunsOf = (model: MediaModel) =>
 
 export type PromptUse = "required" | "optional" | "none"
 
-const PROMPT_USE: Record<Mode, PromptUse> = {
-  layers: "optional",
-  edit: "required",
-  upscale: "none",
+const MODES: Record<Mode, { prompt: PromptUse; needsSource: boolean }> = {
+  layers: { prompt: "optional", needsSource: true },
+  edit: { prompt: "required", needsSource: true },
+  upscale: { prompt: "none", needsSource: true },
+  svg: { prompt: "required", needsSource: false },
+  transparent: { prompt: "required", needsSource: false },
 }
 
 export const promptUseOf = (model: MediaModel): PromptUse =>
-  model.mode ? PROMPT_USE[model.mode] : "required"
+  model.mode ? MODES[model.mode].prompt : "required"
+
+export const needsSourceOf = (model: MediaModel) =>
+  model.mode !== undefined && MODES[model.mode].needsSource

@@ -65,8 +65,16 @@ function mp4(b: Uint8Array): Facts | null {
   return facts
 }
 
+function svg(b: Uint8Array): Facts | null {
+  const root = new TextDecoder().decode(b.subarray(0, 4096)).match(/<svg\b[^>]*>/)?.[0]
+  if (!root) return null
+  const size = (name: string) =>
+    Number(root.match(new RegExp(`\\s${name}="(\\d+(?:\\.\\d+)?)"`))?.[1]) || undefined
+  return { width: size("width"), height: size("height") }
+}
+
 export function factsOf(bytes: Uint8Array): Facts {
-  return png(bytes) ?? jpeg(bytes) ?? webp(bytes) ?? mp4(bytes) ?? {}
+  return png(bytes) ?? jpeg(bytes) ?? webp(bytes) ?? mp4(bytes) ?? svg(bytes) ?? {}
 }
 
 export function mimeOf(bytes: Uint8Array, fallback: string) {

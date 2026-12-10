@@ -39,6 +39,7 @@ export function outputIdOf(fileName: string) {
 const EXT: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
+  "image/svg+xml": "svg",
   "image/webp": "webp",
   "video/mp4": "mp4",
   "audio/mpeg": "mp3",

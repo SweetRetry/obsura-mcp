@@ -1,5 +1,7 @@
+import nanoBanana3Guide from "../guides/nano-banana-3.md?raw"
 import type { MediaModel } from "../lib/model"
-import type { Rate } from "../lib/price"
+import type { Choice, Quality, Resolution, Shape } from "../lib/params"
+import type { Pricing, Rate } from "../lib/price"
 import type { Provider } from "../lib/provider"
 
 export const google: Provider = {
@@ -12,62 +14,117 @@ export const google: Provider = {
 
 const usd = (amount: number): Rate => ({ amount, currency: "USD" })
 
+const IMAGE_RATES = { "1K": usd(0.0336), "2K": usd(0.0504), "4K": usd(0.113) }
+
+const perImage = (...tiers: (keyof typeof IMAGE_RATES)[]): Pricing => ({
+  per: "output",
+  rates: {
+    by: "resolution",
+    rates: Object.fromEntries(tiers.map((tier) => [tier, IMAGE_RATES[tier]])),
+  },
+})
+
+const aspectRatio: Choice<Shape> = {
+  options: [
+    "1:1",
+    "2:3",
+    "3:2",
+    "3:4",
+    "4:3",
+    "4:5",
+    "5:4",
+    "9:16",
+    "16:9",
+    "21:9",
+    "4:1",
+    "1:4",
+    "8:1",
+    "1:8",
+    "adaptive",
+  ],
+  default: "adaptive",
+}
+
+const resolution = (...options: Resolution[]): Choice<Resolution> => ({
+  options,
+  default: options[0]!,
+})
+
+const quality: Choice<Quality> = { options: ["low", "medium", "high"], default: "medium" }
+
+const nanoBanana3 = {
+  apiModel: "gemini-nano-banana-3",
+  provider: "google",
+  maker: "google",
+  modality: "image",
+  api: "gemini-image",
+  guide: nanoBanana3Guide,
+} as const
+
 export const googleModels: MediaModel[] = [
   {
+    ...nanoBanana3,
     id: "gemini-nano-banana-3",
-    provider: "google",
-    maker: "google",
     name: "Nano Banana 3",
-    modality: "image",
-    api: "gemini-image",
-    capabilities: ["text-to-image", "image-edit", "multi-reference"],
+    capabilities: [
+      "text-to-image",
+      "image-edit",
+      "multi-reference",
+      "mask-edit",
+      "video-to-image",
+      "web-search",
+    ],
     params: {
-      aspectRatio: {
-        options: [
-          "1:1",
-          "2:3",
-          "3:2",
-          "3:4",
-          "4:3",
-          "4:5",
-          "5:4",
-          "9:16",
-          "16:9",
-          "21:9",
-          "4:1",
-          "1:4",
-          "8:1",
-          "1:8",
-          "adaptive",
-        ],
-        default: "adaptive",
-      },
-      resolution: { options: ["1K", "2K", "4K"], default: "1K" },
+      aspectRatio,
+      resolution: resolution("1K", "2K", "4K"),
+      quality,
+      webSearch: { default: false },
     },
     maxReferences: 14,
+    price: perImage("1K", "2K", "4K"),
+  },
+  {
+    ...nanoBanana3,
+    id: "gemini-nano-banana-3:transparent",
+    mode: "transparent",
+    name: "Nano Banana 3 Transparent",
+    capabilities: ["text-to-image", "image-edit", "multi-reference"],
+    params: { aspectRatio, resolution: resolution("1K", "2K"), quality },
+    maxReferences: 14,
+    price: perImage("1K", "2K"),
+  },
+  {
+    ...nanoBanana3,
+    id: "gemini-nano-banana-3:layers",
+    mode: "layers",
+    name: "Nano Banana 3 Layers",
+    capabilities: ["layer-decomposition"],
+    params: { layers: { min: 3, max: 4, step: 1, default: 3 }, quality },
+    maxReferences: 1,
+    price: { per: "output", rates: IMAGE_RATES["1K"] },
+  },
+  {
+    ...nanoBanana3,
+    id: "gemini-nano-banana-3:svg",
+    mode: "svg",
+    name: "Nano Banana 3 SVG",
+    capabilities: ["svg"],
+    params: { aspectRatio, resolution: resolution("1K", "2K"), quality },
+    maxReferences: 1,
+    outputsPerRun: 2,
     price: {
-      per: "output",
-      rates: {
-        by: "resolution",
-        rates: { "1K": usd(0.0336), "2K": usd(0.0504), "4K": usd(0.113) },
-      },
+      per: "call",
+      rates: { by: "resolution", rates: { "1K": usd(0.12), "2K": usd(0.14) } },
     },
   },
   {
+    ...nanoBanana3,
     id: "gemini-nano-banana-3:upscale",
-    apiModel: "gemini-nano-banana-3",
     mode: "upscale",
-    provider: "google",
-    maker: "google",
     name: "Nano Banana 3 Upscale",
-    modality: "image",
-    api: "gemini-image",
     capabilities: ["upscale"],
-    params: { resolution: { options: ["2K", "4K"], default: "2K" } },
+    params: { resolution: resolution("2K", "4K") },
     maxReferences: 1,
-    price: {
-      per: "output",
-      rates: { by: "resolution", rates: { "2K": usd(0.0504), "4K": usd(0.113) } },
-    },
+    price: perImage("2K", "4K"),
   },
 ]

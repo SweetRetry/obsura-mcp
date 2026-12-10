@@ -71,7 +71,7 @@ describe("input", () => {
       []
     )
     expect(issuesOf(model("Midjourney"), { prompt: "a cat", references: [clip] })).toEqual([
-      { path: "references.0", message: "Midjourney takes only image references" },
+      { path: "references.0", message: "Midjourney does not support video-to-image" },
     ])
     const guides = ["a", "b"].map((name) => ({
       role: "reference" as const,
@@ -151,6 +151,7 @@ describe("one product input, each provider's spelling", () => {
           generationConfig: {
             responseModalities: ["IMAGE"],
             imageConfig: { aspectRatio: "4:1", imageSize: "2K" },
+            thinkingConfig: { thinkingLevel: "MEDIUM" },
           },
         },
       },
@@ -305,10 +306,84 @@ describe("every provider's answer, one result shape", () => {
     })
   })
 
+  it("marks Nano Banana 3's mask and its base image, and adds search and thinking when asked", () => {
+    const photo = { role: "reference", url: "https://r/p.png", mime: "image/png" } as const
+    const mask = { role: "mask", url: "https://r/m.png", mime: "image/png" } as const
+    const body = callFor(model("Nano Banana 3"), {
+      prompt: "a helmet",
+      references: [photo, mask],
+      params: { quality: "low", webSearch: true },
+    }).body as { value: Record<string, unknown> }
+    expect(body.value).toEqual({
+      contents: [
+        {
+          parts: [
+            { text: "a helmet" },
+            {
+              fileData: { mimeType: "image/png", fileUri: "https://r/p.png" },
+              imageMetadata: { referenceType: "BASE_IMAGE" },
+            },
+            {
+              fileData: { mimeType: "image/png", fileUri: "https://r/m.png" },
+              imageMetadata: { referenceType: "MASK" },
+            },
+          ],
+        },
+      ],
+      tools: [{ googleSearch: {} }],
+      generationConfig: {
+        responseModalities: ["IMAGE"],
+        imageConfig: { imageSize: "1K" },
+        thinkingConfig: { thinkingLevel: "MINIMAL" },
+      },
+    })
+  })
+
+  it("takes a video as context for Nano Banana 3 but not for other image models", () => {
+    const clip = { role: "reference", url: "https://r/c.mp4", mime: "video/mp4" } as const
+    expect(issuesOf(model("Nano Banana 3"), { prompt: "a poster", references: [clip] })).toEqual([])
+    expect(issuesOf(model("Seedream 5.5"), { prompt: "a poster", references: [clip] })).toEqual([
+      { path: "references.0", message: "Seedream 5.5 does not support video-to-image" },
+    ])
+  })
+
+  it("sends each Nano Banana 3 mode its task, background or layer instruction", () => {
+    const source = { role: "reference", url: "https://r/s.png", mime: "image/png" } as const
+    const configOf = (name: string, input: GenerationInput) => {
+      const body = callFor(model(name), input).body as {
+        value: {
+          contents: [{ parts: { text?: string }[] }]
+          generationConfig: { imageConfig: unknown }
+        }
+      }
+      return {
+        text: body.value.contents[0].parts[0]?.text,
+        imageConfig: body.value.generationConfig.imageConfig,
+      }
+    }
+    expect(configOf("Nano Banana 3 Transparent", { prompt: "an apple" })).toEqual({
+      text: "an apple",
+      imageConfig: { background: "TRANSPARENT", imageSize: "1K" },
+    })
+    expect(configOf("Nano Banana 3 SVG", { prompt: "a poster" })).toEqual({
+      text: "a poster",
+      imageConfig: { task: "SVG_LAYERING", imageSize: "1K" },
+    })
+    expect(
+      configOf("Nano Banana 3 Layers", { prompt: "", references: [source], params: { layers: 4 } })
+        .text
+    ).toMatch(/^Decompose this image into 4 separate full-canvas registered layers/)
+    expect(issuesOf(model("Nano Banana 3 SVG"), { prompt: "a poster" })).toEqual([])
+    expect(issuesOf(model("Nano Banana 3 Layers"), { prompt: "" })).toEqual([
+      { path: "references", message: "Nano Banana 3 Layers needs a reference to work on" },
+    ])
+  })
+
   it("reads Gemini's inline parts and a blocked prompt", () => {
     const api = apiOf(model("Nano Banana 3 Upscale"))
     const part = { inlineData: { mimeType: "image/png", data: "iVBOR" } }
-    expect(api.read({ candidates: [{ content: { parts: [{}, part] } }] })).toEqual({
+    const draft = { inlineData: { mimeType: "image/png", data: "draft" }, thought: true }
+    expect(api.read({ candidates: [{ content: { parts: [{}, draft, part] } }] })).toEqual({
       state: "done",
       result: {
         type: "image",
