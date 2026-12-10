@@ -3,6 +3,7 @@ import {
   type HttpCall,
   type MediaModel,
   type Outcome,
+  type Provider,
   providerOf,
   type ResolvedInput,
 } from "@workspace/model-providers"
@@ -16,7 +17,14 @@ const REQUEST_MS = 240_000
 export type Sent = Outcome | { state: "unknown"; reason: string }
 
 const keyOf = (keyEnv: string) =>
-  ({ ARK_API_KEY: env.ARK_API_KEY, TUZI_API_KEY: env.TUZI_API_KEY })[keyEnv]
+  ({
+    ARK_API_KEY: env.ARK_API_KEY,
+    GOOGLE_AI_STUDIO_API_KEY: env.GOOGLE_AI_STUDIO_API_KEY,
+    TUZI_API_KEY: env.TUZI_API_KEY,
+  })[keyEnv]
+
+const authOf = (provider: Provider, key: string): Record<string, string> =>
+  provider.keyHeader ? { [provider.keyHeader]: key } : { authorization: `Bearer ${key}` }
 
 export const configured = (provider: { keyEnv: string }) => !!keyOf(provider.keyEnv)
 
@@ -62,7 +70,7 @@ async function send(model: MediaModel, call: HttpCall): Promise<{ ok: unknown } 
   try {
     response = await fetch(`${provider.baseUrl}${call.path}`, {
       method: call.method,
-      headers: { authorization: `Bearer ${key}`, ...(type && { "content-type": type }) },
+      headers: { ...authOf(provider, key), ...(type && { "content-type": type }) },
       body,
       signal: AbortSignal.timeout(REQUEST_MS),
     })

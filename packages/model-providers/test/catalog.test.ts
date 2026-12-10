@@ -68,7 +68,7 @@ describe("price", () => {
   })
 
   it("quotes Nano Banana 3 per image at the resolution asked for", () => {
-    expect(quoteOf(named("Nano Banana 3"), { resolution: "8K" }, 2).usd).toBeCloseTo(0.6804)
+    expect(quoteOf(named("Nano Banana 3"), { resolution: "4K" }, 2).usd).toBeCloseTo(0.226)
   })
 
   it("bills Midjourney per task, whatever it delivers", () => {

@@ -9,4 +9,5 @@ export default defineEnv({
   ADMIN_EMAILS: string(),
   ARK_API_KEY: string().optional(),
   TUZI_API_KEY: string().optional(),
+  GOOGLE_AI_STUDIO_API_KEY: string().optional(),
 })

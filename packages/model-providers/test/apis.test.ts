@@ -131,41 +131,40 @@ describe("one product input, each provider's spelling", () => {
     })
   })
 
-  it("sends Nano Banana 3 an image task with its ratio, billed resolution and references", () => {
+  it("sends Nano Banana 3 its ratio, tier and references as Gemini parts", () => {
     const guide = { role: "reference", url: "https://r/g.png", mime: "image/png" } as const
-    const input = { prompt: "a cat", params: { aspectRatio: "4:1", resolution: "4K" } } as const
+    const input = { prompt: "a cat", params: { aspectRatio: "4:1", resolution: "2K" } } as const
     expect(callFor(model("Nano Banana 3"), { ...input, references: [guide] })).toEqual({
       method: "POST",
-      path: "/v1/videos",
+      path: "/v1beta/models/gemini-nano-banana-3:generateContent",
       body: {
         kind: "json",
         value: {
-          model: "gemini-nano-banana-3",
-          prompt: "a cat",
-          n: 1,
-          response_format: "url",
-          size: "4:1",
-          resolution: "4K",
-          images: ["https://r/g.png"],
+          contents: [
+            {
+              parts: [
+                { text: "a cat" },
+                { fileData: { mimeType: "image/png", fileUri: "https://r/g.png" } },
+              ],
+            },
+          ],
+          generationConfig: {
+            responseModalities: ["IMAGE"],
+            imageConfig: { aspectRatio: "4:1", imageSize: "2K" },
+          },
         },
       },
     })
   })
 
   it("leaves Nano Banana 3's ratio to the model when adaptive, but always names the tier", () => {
-    expect(callFor(model("Nano Banana 3"), { prompt: "a cat" }).body).toEqual({
-      kind: "json",
-      value: {
-        model: "gemini-nano-banana-3",
-        prompt: "a cat",
-        n: 1,
-        response_format: "url",
-        resolution: "1K",
-      },
-    })
+    const body = callFor(model("Nano Banana 3"), { prompt: "a cat" }).body as {
+      value: { generationConfig: { imageConfig: unknown } }
+    }
+    expect(body.value.generationConfig.imageConfig).toEqual({ imageSize: "1K" })
   })
 
-  it("sends an upscale its one image and no prompt, as JPEG, and refuses a prompt", () => {
+  it("sends an upscale its one image and no prompt, and refuses a prompt", () => {
     const upscale = model("Nano Banana 3 Upscale")
     const source = { role: "reference", url: "https://r/s.png", mime: "image/png" } as const
     expect(
@@ -181,11 +180,7 @@ describe("one product input, each provider's spelling", () => {
           ],
           generationConfig: {
             responseModalities: ["IMAGE"],
-            imageConfig: {
-              task: "UPSCALE",
-              imageSize: "4K",
-              imageOutputOptions: { mimeType: "image/jpeg" },
-            },
+            imageConfig: { task: "UPSCALE", imageSize: "4K" },
           },
         },
       },
@@ -324,31 +319,6 @@ describe("every provider's answer, one result shape", () => {
       state: "failed",
       reason: "SAFETY",
     })
-  })
-
-  it("follows a Nano Banana 3 image task to the image URL Tu-zi names video_url", () => {
-    const api = apiOf(model("Nano Banana 3"))
-    expect(api.read({ id: "task_1", status: "queued" })).toEqual({
-      state: "pending",
-      taskId: "task_1",
-    })
-    expect(api.poll?.call("task_1")).toEqual({ method: "GET", path: "/v1/videos/task_1" })
-    expect(api.poll?.read({ id: "task_1", status: "in_progress" })).toEqual({
-      state: "pending",
-      taskId: "task_1",
-    })
-    expect(
-      api.poll?.read({ id: "task_1", status: "completed", video_url: "https://oss/i.jpg" })
-    ).toEqual({
-      state: "done",
-      result: { type: "image", results: [{ asset: { kind: "url", url: "https://oss/i.jpg" } }] },
-    })
-    expect(api.poll?.read({ id: "task_1", status: "completed" })).toEqual({
-      state: "failed",
-      reason: "Finished without an image",
-    })
-    const rejected = { id: "task_1", status: "failed", error: { message: "capacity exceeded" } }
-    expect(api.poll?.read(rejected)).toEqual({ state: "failed", reason: "capacity exceeded" })
   })
 
   it("follows a Seedance task from submit to video, with the tokens it billed", () => {

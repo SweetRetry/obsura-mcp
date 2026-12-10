@@ -1,11 +1,12 @@
 import type { MediaModality, MediaModel } from "../lib/model"
 import type { Provider, ProviderId } from "../lib/provider"
 import { bytedance, bytedanceModels } from "./bytedance"
+import { google, googleModels } from "./google"
 import { tuzi, tuziModels } from "./tuzi"
 
-export const providers: Provider[] = [bytedance, tuzi]
+export const providers: Provider[] = [bytedance, google, tuzi]
 
-export const models: MediaModel[] = [...bytedanceModels, ...tuziModels]
+export const models: MediaModel[] = [...bytedanceModels, ...googleModels, ...tuziModels]
 
 const byId = new Map(providers.map((provider) => [provider.id, provider]))
 const modelById = new Map(models.map((model) => [model.id, model]))

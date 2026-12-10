@@ -1,6 +1,6 @@
 # Obsura
 
-Obsura is a remote MCP server on Cloudflare, served at `https://obsura.sweetretry.dev`, that lets Claude Code generate images, video and audio through ByteDance Ark and Tu-zi, with a task log and a cost audit. Built on [void-starter](https://github.com/SweetRetry/void-starter); the model catalog comes from olio-void's `packages/model-providers`, without chat models or credits.
+Obsura is a remote MCP server on Cloudflare, served at `https://obsura.sweetretry.dev`, that lets Claude Code generate images, video and audio through ByteDance Ark, Google AI Studio and Tu-zi, with a task log and a cost audit. Built on [void-starter](https://github.com/SweetRetry/void-starter); the model catalog comes from olio-void's `packages/model-providers`, without chat models or credits.
 
 ## What it does
 
@@ -25,7 +25,8 @@ Then `/mcp` in Claude Code, pick `obsura`, authenticate, continue with Google an
 ```sh
 pnpm install
 # apps/web/.env: BETTER_AUTH_SECRET, BETTER_AUTH_URL=http://localhost:5173, GOOGLE_CLIENT_ID,
-# GOOGLE_CLIENT_SECRET, ADMIN_EMAILS, ARK_API_KEY, TUZI_API_KEY
+# GOOGLE_CLIENT_SECRET, ADMIN_EMAILS, ARK_API_KEY, TUZI_API_KEY,
+# GOOGLE_AI_STUDIO_API_KEY
 pnpm --filter web exec void db migrate
 pnpm dev
 ```

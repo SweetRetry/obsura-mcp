@@ -37,7 +37,6 @@ export type ApiId =
   | "ark-video"
   | "openai-images"
   | "gemini-image"
-  | "image-task"
   | "midjourney"
   | "minimax-video"
   | "suno-music"
