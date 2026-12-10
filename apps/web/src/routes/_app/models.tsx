@@ -534,6 +534,7 @@ const CAPABILITIES: Record<string, string> = {
   "reference-to-video": "Ref media",
   "reference-to-audio": "Ref audio",
   "layer-decomposition": "Layers",
+  upscale: "Upscale",
   "video-edit": "Video edit",
   "video-extend": "Extend",
   "web-search": "Web search",

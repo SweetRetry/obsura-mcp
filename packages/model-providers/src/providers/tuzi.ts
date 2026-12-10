@@ -106,7 +106,7 @@ export const tuziModels: MediaModel[] = [
     maker: "google",
     name: "Nano Banana 3",
     modality: "image",
-    api: "gemini-image",
+    api: "image-task",
     capabilities: ["text-to-image", "image-edit", "multi-reference"],
     params: {
       aspectRatio: {
@@ -138,6 +138,23 @@ export const tuziModels: MediaModel[] = [
         by: "resolution",
         rates: { "1K": usd(0.0336), "2K": usd(0.0504), "4K": usd(0.1134), "8K": usd(0.3402) },
       },
+    },
+  },
+  {
+    id: "gemini-nano-banana-3:upscale",
+    apiModel: "gemini-nano-banana-3",
+    mode: "upscale",
+    provider: "tuzi",
+    maker: "google",
+    name: "Nano Banana 3 Upscale",
+    modality: "image",
+    api: "gemini-image",
+    capabilities: ["upscale"],
+    params: { resolution: { options: ["2K", "4K"], default: "2K" } },
+    maxReferences: 1,
+    price: {
+      per: "output",
+      rates: { by: "resolution", rates: { "2K": usd(0.0504), "4K": usd(0.1134) } },
     },
   },
   {

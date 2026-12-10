@@ -10,6 +10,7 @@ export type ImageCapability =
   | "multi-reference"
   | "mask-edit"
   | "layer-decomposition"
+  | "upscale"
   | "web-search"
 
 export type VideoCapability =
@@ -36,11 +37,12 @@ export type ApiId =
   | "ark-video"
   | "openai-images"
   | "gemini-image"
+  | "image-task"
   | "midjourney"
   | "minimax-video"
   | "suno-music"
 
-export type Mode = "layers" | "edit"
+export type Mode = "layers" | "edit" | "upscale"
 
 export type Maker = "openai" | "google" | "midjourney" | "minimax" | "suno" | "bytedance"
 
@@ -69,4 +71,16 @@ export const hasCapability = (model: MediaModel, capability: Capability) =>
 
 export const apiModelOf = (model: MediaModel) => model.apiModel ?? model.id
 
-export const maxRunsOf = (model: MediaModel) => ((model.outputsPerRun ?? 1) > 1 ? 1 : 4)
+export const maxRunsOf = (model: MediaModel) =>
+  model.mode === "upscale" || (model.outputsPerRun ?? 1) > 1 ? 1 : 4
+
+export type PromptUse = "required" | "optional" | "none"
+
+const PROMPT_USE: Record<Mode, PromptUse> = {
+  layers: "optional",
+  edit: "required",
+  upscale: "none",
+}
+
+export const promptUseOf = (model: MediaModel): PromptUse =>
+  model.mode ? PROMPT_USE[model.mode] : "required"

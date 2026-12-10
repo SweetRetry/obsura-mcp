@@ -2,7 +2,7 @@ import type { Layer, Output, Usage } from "@workspace/model-providers"
 import env from "@env"
 import { storage } from "void/storage"
 
-import { factsOf, mimeOf } from "./facts"
+import { type Facts, factsOf, mimeOf } from "./facts"
 import type { Sent } from "./provider.server"
 
 type Stored = {
@@ -56,12 +56,14 @@ export function outputIdOfUrl(url: string) {
 }
 
 const FETCH_TRIES = 3
-const FETCH_MS = 30_000
+const FETCH_MS = 120_000
+const HEAD_BYTES = 64 * 1024
+const TAIL_BYTES = 512 * 1024
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-async function download(url: string): Promise<Response> {
+async function download(url: string, headers?: HeadersInit): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
-    const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS) }).catch(
+    const response = await fetch(url, { headers, signal: AbortSignal.timeout(FETCH_MS) }).catch(
       (error: unknown) => {
         if (attempt === FETCH_TRIES) throw error
         return null
@@ -72,6 +74,12 @@ async function download(url: string): Promise<Response> {
     if (attempt === FETCH_TRIES) return response!
     await sleep(1000 * attempt)
   }
+}
+
+function okBody(response: Response): ReadableStream<Uint8Array> {
+  if (!response.ok || !response.body)
+    throw new Error(`Fetching an output answered ${response.status}`)
+  return response.body
 }
 
 const randomId = () =>
@@ -86,32 +94,75 @@ function bytesOfBase64(base64: string): Uint8Array {
   return bytes
 }
 
-async function store(taskId: string, output: Output): Promise<Stored> {
-  let bytes: Uint8Array
-  let mime: string
-  if (output.asset.kind === "inline") {
-    bytes = bytesOfBase64(output.asset.base64)
-    mime = output.asset.mime
-  } else {
-    const response = await download(output.asset.url)
-    if (!response.ok) throw new Error(`Fetching an output answered ${response.status}`)
-    bytes = new Uint8Array(await response.arrayBuffer())
-    mime = response.headers.get("content-type")?.split(";")[0] ?? "application/octet-stream"
+function joined(parts: Uint8Array[]): Uint8Array {
+  const bytes = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0))
+  let at = 0
+  for (const part of parts) {
+    bytes.set(part, at)
+    at += part.length
   }
-  mime = mimeOf(bytes, mime)
-  const id = randomId()
-  await storage.put(outputKey(id), bytes, {
+  return bytes
+}
+
+async function headOf(url: string): Promise<Uint8Array> {
+  const reader = okBody(await download(url, { range: `bytes=0-${HEAD_BYTES - 1}` })).getReader()
+  const parts: Uint8Array[] = []
+  let length = 0
+  while (length < HEAD_BYTES) {
+    const { done, value } = await reader.read()
+    if (done) break
+    parts.push(value)
+    length += value.length
+  }
+  await reader.cancel()
+  return joined(parts)
+}
+
+type Saved = { mime: string; bytes: number; facts: Facts }
+
+async function putBytes(key: string, taskId: string, bytes: Uint8Array, fallback: string) {
+  const mime = mimeOf(bytes, fallback)
+  await storage.put(key, bytes, {
     httpMetadata: { contentType: mime },
     customMetadata: { task: taskId },
   })
-  const facts = factsOf(bytes)
+  return { mime, bytes: bytes.length, facts: factsOf(bytes) } satisfies Saved
+}
+
+async function putStream(key: string, taskId: string, url: string): Promise<Saved> {
+  const head = await headOf(url)
+  const response = await download(url)
+  const body = okBody(response)
+  const fallback = response.headers.get("content-type")?.split(";")[0] ?? "application/octet-stream"
+  const length = Number(response.headers.get("content-length"))
+  if (!length) return putBytes(key, taskId, new Uint8Array(await response.arrayBuffer()), fallback)
+  const mime = mimeOf(head, fallback)
+  await storage.put(key, body, {
+    httpMetadata: { contentType: mime },
+    customMetadata: { task: taskId },
+  })
+  let facts = factsOf(head)
+  if (mime.startsWith("video/") && facts.durationMs === undefined && length > HEAD_BYTES) {
+    const tail = await storage.get(key, { range: { suffix: TAIL_BYTES } })
+    if (tail) facts = factsOf(joined([head, new Uint8Array(await tail.arrayBuffer())]))
+  }
+  return { mime, bytes: length, facts }
+}
+
+async function store(taskId: string, output: Output): Promise<Stored> {
+  const id = randomId()
+  const { asset } = output
+  const saved =
+    asset.kind === "inline"
+      ? await putBytes(outputKey(id), taskId, bytesOfBase64(asset.base64), asset.mime)
+      : await putStream(outputKey(id), taskId, asset.url)
   return {
     id,
-    mime,
-    bytes: bytes.length,
-    width: facts.width ?? output.width,
-    height: facts.height ?? output.height,
-    durationMs: facts.durationMs ?? output.durationMs,
+    mime: saved.mime,
+    bytes: saved.bytes,
+    width: saved.facts.width ?? output.width,
+    height: saved.facts.height ?? output.height,
+    durationMs: saved.facts.durationMs ?? output.durationMs,
     ...(output.layer && { layer: output.layer }),
   }
 }

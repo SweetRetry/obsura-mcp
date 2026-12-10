@@ -2,6 +2,7 @@ import {
   defaultsOf,
   maxRunsOf,
   type MediaModel,
+  promptUseOf,
   type ParamKey,
   type ParamSpec,
   type Pricing,
@@ -91,7 +92,7 @@ function priceOf(price: Pricing | null) {
 
 export const specOf = (model: MediaModel) => ({
   ...indexEntryOf(model),
-  prompt: model.mode === "layers" ? "optional" : "required",
+  prompt: promptUseOf(model),
   params: paramsSchemaOf(model.params),
   references: referencesOf(model),
   maxRuns: maxRunsOf(model),

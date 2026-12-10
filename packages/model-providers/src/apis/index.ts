@@ -3,6 +3,7 @@ import type { Adapter } from "./api"
 import { arkAudio } from "./ark-audio"
 import { arkImages } from "./ark-images"
 import { geminiImage } from "./gemini-image"
+import { imageTask } from "./image-task"
 import { midjourney } from "./midjourney"
 import { openaiImages } from "./openai-images"
 import { sunoMusic } from "./suno-music"
@@ -15,6 +16,7 @@ const ADAPTERS: Record<ApiId, Adapter> = {
   "ark-video": arkVideo,
   "openai-images": openaiImages,
   "gemini-image": geminiImage,
+  "image-task": imageTask,
   midjourney,
   "minimax-video": minimaxVideo,
   "suno-music": sunoMusic,

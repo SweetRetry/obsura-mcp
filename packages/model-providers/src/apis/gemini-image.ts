@@ -25,16 +25,14 @@ const response = z.object({
 
 export const geminiImage: Adapter = {
   submit(model, { prompt, references, params }) {
-    const aspectRatio = params.aspectRatio === "adaptive" ? undefined : params.aspectRatio
     return {
       method: "POST",
       path: `/v1beta/models/${apiModelOf(model)}:generateContent`,
       body: json({
         contents: [
           {
-            role: "user",
             parts: [
-              { text: prompt },
+              ...(prompt ? [{ text: prompt }] : []),
               ...references.map((reference) => ({
                 fileData: { mimeType: reference.mime, fileUri: reference.url },
               })),
@@ -44,8 +42,9 @@ export const geminiImage: Adapter = {
         generationConfig: {
           responseModalities: ["IMAGE"],
           imageConfig: {
-            ...(aspectRatio && { aspectRatio }),
+            ...(model.mode === "upscale" && { task: "UPSCALE" }),
             ...(params.resolution && { imageSize: params.resolution }),
+            imageOutputOptions: { mimeType: "image/jpeg" },
           },
         },
       }),

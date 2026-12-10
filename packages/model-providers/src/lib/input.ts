@@ -1,4 +1,10 @@
-import { type Capability, hasCapability, type MediaModality, type MediaModel } from "./model"
+import {
+  type Capability,
+  hasCapability,
+  type MediaModality,
+  type MediaModel,
+  promptUseOf,
+} from "./model"
 import { defaultsOf, type ParamKey, type Params } from "./params"
 
 export type ReferenceRole = "reference" | "first-frame" | "last-frame" | "mask"
@@ -17,6 +23,7 @@ const GUIDE_CAPABILITIES: Capability[] = [
   "image-edit",
   "multi-reference",
   "layer-decomposition",
+  "upscale",
   "reference-to-video",
   "video-edit",
   "video-extend",
@@ -57,7 +64,9 @@ function capabilitiesFor(model: MediaModel, reference: Reference, guides: number
       ? ["reference-to-video", "video-edit", "video-extend"]
       : ["reference-to-video"]
   }
-  return guides > 1 ? ["multi-reference"] : ["image-edit", "multi-reference", "layer-decomposition"]
+  return guides > 1
+    ? ["multi-reference"]
+    : ["image-edit", "multi-reference", "layer-decomposition", "upscale"]
 }
 
 function checkParam(model: MediaModel, key: ParamKey, value: unknown): string | null {
@@ -79,7 +88,10 @@ function checkParam(model: MediaModel, key: ParamKey, value: unknown): string | 
 export function resolveInput(model: MediaModel, input: GenerationInput): Checked<ResolvedInput> {
   const issues: Issue[] = []
   const prompt = input.prompt.trim()
-  if (!prompt && model.mode !== "layers") issues.push({ path: "prompt", message: "is empty" })
+  const promptUse = promptUseOf(model)
+  if (!prompt && promptUse === "required") issues.push({ path: "prompt", message: "is empty" })
+  if (prompt && promptUse === "none")
+    issues.push({ path: "prompt", message: `${model.name} takes no prompt` })
 
   const given = input.params ?? {}
   for (const key of Object.keys(given) as ParamKey[]) {
