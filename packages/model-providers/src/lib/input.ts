@@ -73,6 +73,24 @@ function capabilitiesFor(model: MediaModel, reference: Reference, guides: number
     : ["image-edit", "multi-reference", "layer-decomposition", "upscale", "svg"]
 }
 
+function referenceIssue(model: MediaModel, reference: Reference, guides: number): string | null {
+  if (!MEDIA.has(reference.mime.split("/")[0] ?? ""))
+    return `${reference.mime} is not image, video or audio`
+  if (model.modality === "image" && mediaOf(reference) === "audio")
+    return `${model.name} takes no audio references`
+  const needs = capabilitiesFor(model, reference, guides)
+  return needs.some((capability) => hasCapability(model, capability))
+    ? null
+    : `${model.name} does not support ${needs.join(" or ")}`
+}
+
+export function referenceMediaOf(model: MediaModel): MediaModality[] {
+  if (!rolesOf(model).includes("reference")) return ["image"]
+  return (["image", "video", "audio"] as const).filter(
+    (media) => !referenceIssue(model, { role: "reference", url: "", mime: `${media}/*` }, 1)
+  )
+}
+
 function checkParam(model: MediaModel, key: ParamKey, value: unknown): string | null {
   const spec = model.params[key]
   if (!spec) return `${model.name} has no ${key} control`
@@ -110,19 +128,8 @@ export function resolveInput(model: MediaModel, input: GenerationInput): Checked
     issues.push({ path: "references", message: `takes at most ${model.maxReferences}` })
   }
   references.forEach((reference, index) => {
-    const path = `references.${index}`
-    if (!MEDIA.has(reference.mime.split("/")[0] ?? "")) {
-      issues.push({ path, message: `${reference.mime} is not image, video or audio` })
-      return
-    }
-    if (model.modality === "image" && mediaOf(reference) === "audio") {
-      issues.push({ path, message: `${model.name} takes no audio references` })
-      return
-    }
-    const needs = capabilitiesFor(model, reference, guides)
-    if (!needs.some((capability) => hasCapability(model, capability))) {
-      issues.push({ path, message: `${model.name} does not support ${needs.join(" or ")}` })
-    }
+    const message = referenceIssue(model, reference, guides)
+    if (message) issues.push({ path: `references.${index}`, message })
   })
   const has = (role: Reference["role"]) => references.some((reference) => reference.role === role)
   if (has("last-frame") && !has("first-frame")) {

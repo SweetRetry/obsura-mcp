@@ -2,6 +2,7 @@ import {
   defaultsOf,
   maxRunsOf,
   type MediaModel,
+  needsSourceOf,
   promptUseOf,
   type ParamKey,
   type ParamSpec,
@@ -9,6 +10,7 @@ import {
   quoteOf,
   type Rate,
   type Rates,
+  referenceMediaOf,
   rolesOf,
 } from "@workspace/model-providers"
 
@@ -56,8 +58,8 @@ function referencesOf(model: MediaModel) {
   return {
     max: model.maxReferences,
     roles,
-    media: model.modality === "image" ? ["image"] : ["image", "video", "audio"],
-    required: model.mode ? true : undefined,
+    media: referenceMediaOf(model),
+    required: needsSourceOf(model) || undefined,
     framesOrReferences: model.framesAlone,
   }
 }

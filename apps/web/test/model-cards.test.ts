@@ -46,6 +46,34 @@ describe("model cards", () => {
     }
   )
 
+  const MIME = { image: "image/png", video: "video/mp4", audio: "audio/mpeg" } as const
+
+  test.each(models.map((model) => [model.id, model] as const))(
+    "%s takes the references its card advertises, and needs one exactly when it says so",
+    (_, model) => {
+      const references = specOf(model).references
+      const issuesOf = (input: Parameters<typeof resolveInput>[1]) => {
+        const checked = resolveInput(model, input)
+        return checked.ok ? [] : checked.issues.filter((issue) => issue.path === "references")
+      }
+      const prompt = specOf(model).prompt === "none" ? "" : "x"
+      if (references === "none") return
+      expect(issuesOf({ prompt }).length > 0).toBe(references.required === true)
+      for (const media of references.media) {
+        const reference = {
+          role: "reference" as const,
+          url: `https://r/x.${media}`,
+          mime: MIME[media as keyof typeof MIME],
+        }
+        const checked = resolveInput(model, { prompt, references: [reference] })
+        const mediaIssues = checked.ok
+          ? []
+          : checked.issues.filter((issue) => issue.path.startsWith("references"))
+        expect(mediaIssues).toEqual([])
+      }
+    }
+  )
+
   test("print a shared prompt guide once per call", () => {
     const cards = cardsOf([
       modelOf("doubao-seedance-2-5-260628")!,
