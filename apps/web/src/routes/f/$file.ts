@@ -16,6 +16,9 @@ declare global {
 const IMMUTABLE = "public, max-age=31536000, immutable"
 const THUMB_WIDTHS = new Set([160, 480, 1024])
 const TRANSFORMABLE = new Set(["image/png", "image/jpeg", "image/webp", "image/avif"])
+const IMAGES_INPUT_BYTES = 20 * 1024 * 1024
+const CACHED_BYTES = 20 * 1024 * 1024
+const noThumbnail = () => new Response("No thumbnail", { status: 404 })
 
 function parseWidth(raw: string | null): number | null {
   if (!raw) return null
@@ -129,6 +132,10 @@ async function handleGet(request: Request, file: string, headOnly: boolean) {
 
   const contentType = object.httpMetadata?.contentType ?? "application/octet-stream"
   if (width !== null && TRANSFORMABLE.has(contentType)) {
+    if (object.size > IMAGES_INPUT_BYTES) {
+      void object.body.cancel()
+      return noThumbnail()
+    }
     const thumbEtag = `"${object.etag}-w${width}"`
     if (etagMatches(ifNoneMatch, thumbEtag)) {
       void object.body.cancel()
@@ -144,15 +151,7 @@ async function handleGet(request: Request, file: string, headOnly: boolean) {
       if (cache && cacheKey) runInBackground(cache.put(cacheKey, response.clone()))
       return headOnly ? new Response(null, { status: 200, headers }) : response
     } catch {
-      const fallback = await storage.get(key)
-      if (!fallback) return new Response("Not found", { status: 404 })
-      const headers = baseHeaders(fallback.httpEtag, download)
-      fallback.writeHttpMetadata(headers)
-      headers.set("accept-ranges", "bytes")
-      headers.set("content-length", String(fallback.size))
-      return headOnly
-        ? new Response(null, { status: 200, headers })
-        : new Response(fallback.body, { status: 200, headers })
+      return noThumbnail()
     }
   }
 
@@ -166,7 +165,8 @@ async function handleGet(request: Request, file: string, headOnly: boolean) {
   headers.set("accept-ranges", "bytes")
   headers.set("content-length", String(object.size))
   const response = new Response(object.body, { status: 200, headers })
-  if (cache && cacheKey) runInBackground(cache.put(cacheKey, response.clone()))
+  if (cache && cacheKey && object.size <= CACHED_BYTES)
+    runInBackground(cache.put(cacheKey, response.clone()))
   return headOnly ? new Response(null, { status: 200, headers }) : response
 }
 

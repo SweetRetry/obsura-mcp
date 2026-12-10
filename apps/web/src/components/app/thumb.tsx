@@ -1,4 +1,5 @@
-import { FilmIcon, ImageOffIcon, MusicIcon } from "lucide-react"
+import { FilmIcon, ImageIcon, ImageOffIcon, MusicIcon } from "lucide-react"
+import { useState } from "react"
 
 import { GenerationOverlay } from "@/components/ui/generation-overlay"
 
@@ -31,6 +32,7 @@ export function Thumb({
   thumbWidth?: 160 | 480
   eager?: boolean
 }) {
+  const [unshown, setUnshown] = useState(false)
   const first = outputs[0]
   const count = outputs.length
 
@@ -43,18 +45,25 @@ export function Thumb({
   }
 
   const isImage = Boolean(first?.mime.startsWith("image/"))
-  const Icon = !first ? ImageOffIcon : first.mime.startsWith("video/") ? FilmIcon : MusicIcon
+  const Icon = !first
+    ? ImageOffIcon
+    : isImage
+      ? ImageIcon
+      : first.mime.startsWith("video/")
+        ? FilmIcon
+        : MusicIcon
 
   return (
     <div
       className={`relative flex items-center justify-center overflow-hidden rounded-lg bg-sidebar text-subtle-foreground ${className}`}
     >
-      {isImage && first ? (
+      {isImage && first && !unshown ? (
         <img
           src={thumbSrc(first.url, thumbWidth)}
           alt={prompt}
           loading={eager ? "eager" : "lazy"}
           decoding="async"
+          onError={() => setUnshown(true)}
           className={`size-full object-cover ${
             zoomOnHover ? "transition-transform duration-300 group-hover:scale-105" : ""
           }`}
