@@ -82,5 +82,6 @@ export function mimeOf(bytes: Uint8Array, fallback: string) {
   if (bytes[0] === 0xff && bytes[1] === 0xd8) return "image/jpeg"
   if (ascii(bytes, 8, 4) === "WEBP") return "image/webp"
   if (ascii(bytes, 4, 4) === "ftyp") return "video/mp4"
+  if (svg(bytes)) return "image/svg+xml"
   return fallback
 }

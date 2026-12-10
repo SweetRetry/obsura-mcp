@@ -9,6 +9,7 @@ export type Body =
 export type HttpCall = { method: "GET" | "POST"; path: string; body?: Body }
 
 export type Adapter = {
+  base64Paths?: readonly (readonly string[])[]
   submit(model: MediaModel, input: ResolvedInput): HttpCall
   read(response: unknown): Outcome
   poll?: {

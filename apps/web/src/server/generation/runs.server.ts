@@ -1,19 +1,13 @@
-import type { Layer, Output, Usage } from "@workspace/model-providers"
+import type { Layer, Output, StoredFile, Usage } from "@workspace/model-providers"
 import env from "@env"
 import { storage } from "void/storage"
 
+import { log } from "../log.server"
 import { type Facts, factsOf, mimeOf } from "./facts"
+import { boundedBytes, type Sink } from "./json-stream"
 import type { Sent } from "./provider.server"
 
-type Stored = {
-  id: string
-  mime: string
-  bytes: number
-  width?: number
-  height?: number
-  durationMs?: number
-  layer?: Layer
-}
+type Stored = StoredFile & { layer?: Layer }
 
 export type Run =
   | { pending: string; undelivered?: string }
@@ -48,8 +42,10 @@ const EXT: Record<string, string> = {
 const workerHome = () => `${env.BETTER_AUTH_URL}/f`
 const publicHome = () => env.OUTPUTS_URL?.replace(/\/$/, "") ?? workerHome()
 
+export const extensionOf = (mime: string) => EXT[mime] ?? "bin"
+
 export const outputUrl = (file: { id: string; mime: string }) =>
-  `${publicHome()}/${file.id}.${EXT[file.mime] ?? "bin"}`
+  `${publicHome()}/${file.id}.${extensionOf(file.mime)}`
 
 export function outputIdOfUrl(url: string) {
   const home = [publicHome(), workerHome()].find((prefix) => url.startsWith(`${prefix}/`))
@@ -58,13 +54,13 @@ export function outputIdOfUrl(url: string) {
 
 const FETCH_TRIES = 3
 const FETCH_MS = 120_000
-const HEAD_BYTES = 64 * 1024
+const PART_BYTES = 8 * 1024 * 1024
 const TAIL_BYTES = 512 * 1024
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-async function download(url: string, headers?: HeadersInit): Promise<Response> {
+async function download(url: string): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
-    const response = await fetch(url, { headers, signal: AbortSignal.timeout(FETCH_MS) }).catch(
+    const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_MS) }).catch(
       (error: unknown) => {
         if (attempt === FETCH_TRIES) throw error
         return null
@@ -77,93 +73,138 @@ async function download(url: string, headers?: HeadersInit): Promise<Response> {
   }
 }
 
-function okBody(response: Response): ReadableStream<Uint8Array> {
-  if (!response.ok || !response.body)
-    throw new Error(`Fetching an output answered ${response.status}`)
-  return response.body
-}
-
-const randomId = () =>
+export const randomId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
     b.toString(16).padStart(2, "0")
   ).join("")
 
-function bytesOfBase64(base64: string): Uint8Array {
-  const binary = atob(base64)
-  const bytes = new Uint8Array(binary.length)
-  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index)
-  return bytes
+const metadataOf = (mime: string, taskId: string) => ({
+  httpMetadata: {
+    contentType: mime,
+    ...(mime === "image/svg+xml" && { contentDisposition: "attachment" }),
+  },
+  customMetadata: { task: taskId },
+})
+
+async function factsAfter(key: string, mime: string, facts: Facts, head: Uint8Array) {
+  if (!mime.startsWith("video/") || facts.durationMs !== undefined) return facts
+  const tail = await storage.get(key, { range: { suffix: TAIL_BYTES } })
+  if (!tail) return facts
+  const bytes = await boundedBytes(tail.body, TAIL_BYTES)
+  const both = new Uint8Array(head.length + bytes.length)
+  both.set(head)
+  both.set(bytes, head.length)
+  return { ...factsOf(both), ...facts }
 }
 
-function joined(parts: Uint8Array[]): Uint8Array {
-  const bytes = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0))
-  let at = 0
-  for (const part of parts) {
-    bytes.set(part, at)
-    at += part.length
+export function openOutput(
+  taskId: string,
+  fallback = "application/octet-stream"
+): Sink<StoredFile> {
+  const id = randomId()
+  const key = outputKey(id)
+  const started = Date.now()
+  const parts: R2UploadedPart[] = []
+  let pending: Uint8Array[] = []
+  let pendingBytes = 0
+  let total = 0
+  let upload: R2MultipartUpload | null = null
+  let head: { bytes: Uint8Array; mime: string; facts: Facts } | null = null
+
+  const describe = (bytes: Uint8Array) => {
+    const mime = mimeOf(bytes, fallback)
+    return { bytes: bytes.slice(0, 64 * 1024), mime, facts: factsOf(bytes) }
   }
-  return bytes
-}
-
-async function headOf(url: string): Promise<Uint8Array> {
-  const reader = okBody(await download(url, { range: `bytes=0-${HEAD_BYTES - 1}` })).getReader()
-  const parts: Uint8Array[] = []
-  let length = 0
-  while (length < HEAD_BYTES) {
-    const { done, value } = await reader.read()
-    if (done) break
-    parts.push(value)
-    length += value.length
+  const take = (length: number) => {
+    const bytes = new Uint8Array(length)
+    let at = 0
+    while (at < length) {
+      const chunk = pending[0]!
+      const used = Math.min(chunk.length, length - at)
+      bytes.set(chunk.subarray(0, used), at)
+      at += used
+      if (used === chunk.length) pending.shift()
+      else pending[0] = chunk.subarray(used)
+    }
+    pendingBytes -= length
+    return bytes
   }
-  await reader.cancel()
-  return joined(parts)
+  const flush = async () => {
+    const part = take(PART_BYTES)
+    if (!upload) {
+      head = describe(part)
+      upload = await storage.createMultipartUpload(key, metadataOf(head.mime, taskId))
+    }
+    parts.push(await upload.uploadPart(parts.length + 1, part))
+  }
+
+  return {
+    async write(bytes) {
+      if (!bytes.length) return
+      pending.push(bytes)
+      pendingBytes += bytes.length
+      total += bytes.length
+      while (pendingBytes >= PART_BYTES) await flush()
+    },
+    async close() {
+      const rest = take(pendingBytes)
+      pending = []
+      if (!upload) {
+        head = describe(rest)
+        await storage.put(key, rest, metadataOf(head.mime, taskId))
+      } else {
+        if (rest.length) parts.push(await upload.uploadPart(parts.length + 1, rest))
+        await upload.complete(parts)
+      }
+      const { mime, bytes } = head!
+      const facts = await factsAfter(key, mime, head!.facts, bytes)
+      log("output.saved", {
+        task: taskId,
+        id,
+        mime,
+        bytes: total,
+        parts: Math.max(parts.length, 1),
+        ms: Date.now() - started,
+      })
+      return { id, mime, bytes: total, ...facts }
+    },
+    async abort() {
+      await upload?.abort().catch(() => {})
+    },
+  }
 }
 
-type Saved = { mime: string; bytes: number; facts: Facts }
-
-async function putBytes(key: string, taskId: string, bytes: Uint8Array, fallback: string) {
-  const mime = mimeOf(bytes, fallback)
-  await storage.put(key, bytes, {
-    httpMetadata: { contentType: mime },
-    customMetadata: { task: taskId },
-  })
-  return { mime, bytes: bytes.length, facts: factsOf(bytes) } satisfies Saved
+export async function deleteOutputs(ids: string[]) {
+  if (ids.length) await storage.delete(ids.map(outputKey))
 }
 
-async function putStream(key: string, taskId: string, url: string): Promise<Saved> {
-  const head = await headOf(url)
+async function saveUrl(taskId: string, url: string): Promise<StoredFile> {
   const response = await download(url)
-  const body = okBody(response)
-  const fallback = response.headers.get("content-type")?.split(";")[0] ?? "application/octet-stream"
-  const length = Number(response.headers.get("content-length"))
-  if (!length) return putBytes(key, taskId, new Uint8Array(await response.arrayBuffer()), fallback)
-  const mime = mimeOf(head, fallback)
-  await storage.put(key, body, {
-    httpMetadata: { contentType: mime },
-    customMetadata: { task: taskId },
-  })
-  let facts = factsOf(head)
-  if (mime.startsWith("video/") && facts.durationMs === undefined && length > HEAD_BYTES) {
-    const tail = await storage.get(key, { range: { suffix: TAIL_BYTES } })
-    if (tail) facts = factsOf(joined([head, new Uint8Array(await tail.arrayBuffer())]))
+  if (!response.ok || !response.body)
+    throw new Error(`Fetching an output answered ${response.status}`)
+  const sink = openOutput(taskId, response.headers.get("content-type")?.split(";")[0])
+  const reader = response.body.getReader()
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) return await sink.close()
+      await sink.write(value)
+    }
+  } catch (error) {
+    await sink.abort()
+    await reader.cancel().catch(() => {})
+    throw error
   }
-  return { mime, bytes: length, facts }
 }
 
 async function store(taskId: string, output: Output): Promise<Stored> {
-  const id = randomId()
   const { asset } = output
-  const saved =
-    asset.kind === "inline"
-      ? await putBytes(outputKey(id), taskId, bytesOfBase64(asset.base64), asset.mime)
-      : await putStream(outputKey(id), taskId, asset.url)
+  const file = asset.kind === "stored" ? asset.file : await saveUrl(taskId, asset.url)
   return {
-    id,
-    mime: saved.mime,
-    bytes: saved.bytes,
-    width: saved.facts.width ?? output.width,
-    height: saved.facts.height ?? output.height,
-    durationMs: saved.facts.durationMs ?? output.durationMs,
+    ...file,
+    width: file.width ?? output.width,
+    height: file.height ?? output.height,
+    durationMs: file.durationMs ?? output.durationMs,
     ...(output.layer && { layer: output.layer }),
   }
 }

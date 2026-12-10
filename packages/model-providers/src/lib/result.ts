@@ -1,6 +1,19 @@
+import { z } from "zod"
+
 import type { MediaModality } from "./model"
 
-export type Asset = { kind: "url"; url: string } | { kind: "inline"; mime: string; base64: string }
+export const storedFile = z.object({
+  id: z.string(),
+  mime: z.string(),
+  bytes: z.number(),
+  width: z.number().optional(),
+  height: z.number().optional(),
+  durationMs: z.number().optional(),
+})
+
+export type StoredFile = z.infer<typeof storedFile>
+
+export type Asset = { kind: "url"; url: string } | { kind: "stored"; file: StoredFile }
 
 export type Layer = { z: number; box: [number, number, number, number]; text?: string }
 

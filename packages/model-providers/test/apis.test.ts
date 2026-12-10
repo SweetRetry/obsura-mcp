@@ -296,14 +296,13 @@ describe("every provider's answer, one result shape", () => {
     })
   })
 
-  it("reads GPT Image's inline bytes and names their format", () => {
-    expect(apiOf(model("GPT Image 2")).read({ data: [{ b64_json: "/9j/4AAQ" }] })).toEqual({
+  it("reads GPT Image's bytes once the transport has stored them", () => {
+    const file = { id: "f1", mime: "image/jpeg", bytes: 6 }
+    expect(apiOf(model("GPT Image 2")).read({ data: [{ b64_json: file }] })).toEqual({
       state: "done",
-      result: {
-        type: "image",
-        results: [{ asset: { kind: "inline", mime: "image/jpeg", base64: "/9j/4AAQ" } }],
-      },
+      result: { type: "image", results: [{ asset: { kind: "stored", file } }] },
     })
+    expect(apiOf(model("GPT Image 2")).base64Paths).toEqual([["b64_json"]])
   })
 
   it("marks Nano Banana 3's mask and its base image, and adds search and thinking when asked", () => {
@@ -379,17 +378,16 @@ describe("every provider's answer, one result shape", () => {
     ])
   })
 
-  it("reads Gemini's inline parts and a blocked prompt", () => {
+  it("reads Gemini's stored parts, skips its drafts, and reports a blocked prompt", () => {
     const api = apiOf(model("Nano Banana 3 Upscale"))
-    const part = { inlineData: { mimeType: "image/png", data: "iVBOR" } }
-    const draft = { inlineData: { mimeType: "image/png", data: "draft" }, thought: true }
+    const file = { id: "f2", mime: "image/png", bytes: 5, width: 2, height: 2 }
+    const draft = { inlineData: { data: { id: "f1", mime: "image/png", bytes: 5 } }, thought: true }
+    const part = { inlineData: { data: file } }
     expect(api.read({ candidates: [{ content: { parts: [{}, draft, part] } }] })).toEqual({
       state: "done",
-      result: {
-        type: "image",
-        results: [{ asset: { kind: "inline", mime: "image/png", base64: "iVBOR" } }],
-      },
+      result: { type: "image", results: [{ asset: { kind: "stored", file } }] },
     })
+    expect(api.base64Paths).toEqual([["inlineData", "data"]])
     expect(api.read({ promptFeedback: { blockReason: "SAFETY" } })).toEqual({
       state: "failed",
       reason: "SAFETY",

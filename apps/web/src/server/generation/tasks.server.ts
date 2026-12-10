@@ -21,6 +21,7 @@ import { storage } from "void/storage"
 import { isOpen } from "@/lib/task-states"
 
 import { runInBackground } from "../edge-cache.server"
+import { warn } from "../log.server"
 import { pollRun, submitRun } from "./provider.server"
 import { filesOf, outputKey, type Run, runOf } from "./runs.server"
 import { isOn, type Off, offOf } from "./switches.server"
@@ -221,7 +222,9 @@ async function runClaimedTask(task: TaskRow, now: Date): Promise<void> {
     params: task.params as Partial<Params>,
     references: task.references as Reference[],
   }
-  const sent = await Promise.all(Array.from({ length: task.runs }, () => submitRun(model, input)))
+  const sent = await Promise.all(
+    Array.from({ length: task.runs }, () => submitRun(model, input, task.id))
+  )
   const runs = await Promise.all(sent.map((item) => runOf(task.id, item)))
   await next(task, model, runs, new Date())
 }
@@ -251,7 +254,7 @@ export function advance(tasks: TaskRow[], pace: "request" | "cron"): Promise<Tas
     tasks.map((task) => {
       if (!isOpen(task.state)) return task
       const work = advanceTask(task).catch((error: unknown) => {
-        console.warn(`advance ${task.id}: ${String(error)}`)
+        warn("task.advance_failed", { task: task.id, error: String(error) })
         return task
       })
       if (pace === "cron") return work
@@ -285,7 +288,7 @@ async function advanceTask(task: TaskRow, now = new Date()): Promise<TaskRow> {
   const polled = await Promise.all(
     runs.map(async (run) => {
       if (!("pending" in run)) return run
-      const sent = await pollRun(model, run.pending)
+      const sent = await pollRun(model, task.id, run.pending)
       return sent.state === "unknown" ? run : runOf(task.id, sent, run.pending)
     })
   )

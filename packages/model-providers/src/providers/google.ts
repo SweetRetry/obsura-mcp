@@ -14,7 +14,12 @@ export const google: Provider = {
 
 const usd = (amount: number): Rate => ({ amount, currency: "USD" })
 
-const IMAGE_RATES = { "1K": usd(0.0336), "2K": usd(0.0504), "4K": usd(0.113) }
+const IMAGE_RATES = {
+  "1K": usd(0.0336),
+  "2K": usd(0.0504),
+  "4K": usd(0.113),
+  "8K": usd(0.3402),
+}
 
 const perImage = (...tiers: (keyof typeof IMAGE_RATES)[]): Pricing => ({
   per: "output",
@@ -76,12 +81,12 @@ export const googleModels: MediaModel[] = [
     ],
     params: {
       aspectRatio,
-      resolution: resolution("1K", "2K", "4K"),
+      resolution: resolution("1K", "2K", "4K", "8K"),
       quality,
       webSearch: { default: false },
     },
     maxReferences: 14,
-    price: perImage("1K", "2K", "4K"),
+    price: perImage("1K", "2K", "4K", "8K"),
   },
   {
     ...nanoBanana3,
@@ -89,9 +94,9 @@ export const googleModels: MediaModel[] = [
     mode: "transparent",
     name: "Nano Banana 3 Transparent",
     capabilities: ["text-to-image", "image-edit", "multi-reference"],
-    params: { aspectRatio, resolution: resolution("1K", "2K"), quality },
+    params: { aspectRatio, resolution: resolution("1K", "2K", "4K", "8K"), quality },
     maxReferences: 14,
-    price: perImage("1K", "2K"),
+    price: perImage("1K", "2K", "4K", "8K"),
   },
   {
     ...nanoBanana3,
@@ -99,9 +104,13 @@ export const googleModels: MediaModel[] = [
     mode: "layers",
     name: "Nano Banana 3 Layers",
     capabilities: ["layer-decomposition"],
-    params: { layers: { min: 3, max: 4, step: 1, default: 3 }, quality },
+    params: {
+      resolution: resolution("1K", "2K", "4K"),
+      layers: { min: 3, max: 6, step: 1, default: 3 },
+      quality,
+    },
     maxReferences: 1,
-    price: { per: "output", rates: IMAGE_RATES["1K"] },
+    price: perImage("1K", "2K", "4K"),
   },
   {
     ...nanoBanana3,
@@ -109,12 +118,15 @@ export const googleModels: MediaModel[] = [
     mode: "svg",
     name: "Nano Banana 3 SVG",
     capabilities: ["svg"],
-    params: { aspectRatio, resolution: resolution("1K", "2K"), quality },
+    params: { aspectRatio, resolution: resolution("1K", "2K", "4K"), quality },
     maxReferences: 1,
     outputsPerRun: 2,
     price: {
       per: "call",
-      rates: { by: "resolution", rates: { "1K": usd(0.12), "2K": usd(0.14) } },
+      rates: {
+        by: "resolution",
+        rates: { "1K": usd(0.12), "2K": usd(0.14), "4K": usd(0.21) },
+      },
     },
   },
   {
@@ -123,8 +135,8 @@ export const googleModels: MediaModel[] = [
     mode: "upscale",
     name: "Nano Banana 3 Upscale",
     capabilities: ["upscale"],
-    params: { resolution: resolution("2K", "4K") },
+    params: { resolution: resolution("2K", "4K", "8K") },
     maxReferences: 1,
-    price: perImage("2K", "4K"),
+    price: perImage("2K", "4K", "8K"),
   },
 ]

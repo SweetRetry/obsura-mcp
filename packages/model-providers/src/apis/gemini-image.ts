@@ -2,6 +2,7 @@ import { z } from "zod"
 import type { Reference } from "../lib/input"
 import { apiModelOf, type MediaModel, type Mode } from "../lib/model"
 import type { Params, Quality } from "../lib/params"
+import { storedFile } from "../lib/result"
 
 import { type Adapter, json, unreadable } from "./api"
 
@@ -13,7 +14,7 @@ const response = z.object({
           .object({
             parts: z.array(
               z.object({
-                inlineData: z.object({ mimeType: z.string(), data: z.string() }).optional(),
+                inlineData: z.object({ data: storedFile }).optional(),
                 thought: z.boolean().optional(),
               })
             ),
@@ -57,6 +58,7 @@ function partsOf(references: readonly Reference[]) {
 }
 
 export const geminiImage: Adapter = {
+  base64Paths: [["inlineData", "data"]],
   submit(model, { prompt, references, params }) {
     const text = textOf(model, prompt, params)
     const task = model.mode && TASKS[model.mode]
@@ -88,15 +90,7 @@ export const geminiImage: Adapter = {
     const results = candidates.flatMap((candidate) =>
       (candidate.content?.parts ?? []).flatMap(({ inlineData, thought }) =>
         inlineData && !thought
-          ? [
-              {
-                asset: {
-                  kind: "inline" as const,
-                  mime: inlineData.mimeType,
-                  base64: inlineData.data,
-                },
-              },
-            ]
+          ? [{ asset: { kind: "stored" as const, file: inlineData.data } }]
           : []
       )
     )

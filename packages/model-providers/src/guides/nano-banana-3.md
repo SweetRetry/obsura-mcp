@@ -30,7 +30,7 @@ Checked 2026-12-10 against the Gemini API image generation docs and live calls t
 ## Controls
 
 - `aspectRatio`: 10 standard ratios plus banners `4:1`, `1:4`, `8:1`, `1:8`. `adaptive` (the default) lets the model choose, and keeps the reference's frame when editing.
-- `resolution`: `1K` (about 1 MP), `2K` (about 4 MP), `4K` (about 16 MP). Transparent and SVG stop at `2K`; Layers always returns `1K`. Billed per image by tier.
+- `resolution`: `1K` (about 1 MP), `2K` (about 4 MP), `4K` (about 16 MP), `8K` (about 67 MP). Layers and SVG stop at `4K`. Billed per image by tier: $0.0336, $0.0504, $0.113, $0.3402. `8K` with `quality: "high"` can take several minutes.
 - `quality`: how long the model thinks before drawing. `low` is fastest and suits simple scenes; `medium` is the default; `high` helps dense layouts, many objects, precise text, segmentation and layer splits, and can take minutes at 4K.
 - `webSearch`: `true` grounds the picture in live Google Search results: weather, scores, prices, recent events, a real product's current design. It never uses real photos of people from the web. Leave it off for invented scenes.
 
@@ -69,12 +69,13 @@ These are ordinary `Nano Banana 3` or `Nano Banana 3 Transparent` calls with one
 - Returns RGBA PNG. Describe an isolated asset and say what must not appear: `A brass steampunk compass game icon with crisp silhouette edges, no outline, no outer glow, no drop shadow.`
 - Without that, the model may still draw a floor, pedestal or soft shadow.
 - Hair, fur, foliage and glass keep their fine edges; ask for them explicitly when they matter.
+- Any tier up to `8K` works; transparent PNGs are larger than JPEGs, so prefer the smallest tier the use needs.
 
 ## Layers mode
 
-- Pass 1 image reference. `layers` is 3 or 4. The first layer is the fully inpainted background; every other layer is one element on transparency, registered to the full canvas so the layers stack back into the original.
+- Pass 1 image reference. `layers` is 3 to 6, and `resolution` sets each layer's tier. The first layer is the fully inpainted background; every other layer is one element on transparency, registered to the full canvas so the layers stack back into the original.
 - `prompt` is optional. Use it to say which element goes on which layer: `Layer 2: the ceramic mug with its contact shadow. Layer 3: the eucalyptus sprig.`
-- Each returned layer is billed as one 1K image.
+- Each returned layer is billed as one image at the chosen tier. Use `quality: "high"` for 5 or 6 layers or crowded scenes.
 
 ## SVG mode
 
@@ -82,12 +83,13 @@ These are ordinary `Nano Banana 3` or `Nano Banana 3 Transparent` calls with one
 - Works best for flat posters, logos, icons, badges and typography. Photorealistic scenes come out as embedded rasters, not vectors.
 - Name every string that must stay editable text. The SVG may load Google Fonts by URL; without network access a viewer falls back to a system font, so check the PNG preview for the intended look.
 - With 1 image reference, the model redraws that image as a layered vector illustration.
-- Billed per call at about `$0.12` (1K) to `$0.14` (2K), since the SVG markup is billed as text tokens.
+- Billed per call at about `$0.12` (1K), `$0.14` (2K) or `$0.21` (4K), since the SVG markup is billed as text tokens.
 
 ## Upscale mode
 
 - Pass exactly 1 image and no prompt. The framing and aspect ratio stay the same.
 - `2K` and `4K` enlarge small images up to 4x: a 512 px square becomes 2048 px at `4K`, and is billed at the tier actually delivered.
+- `8K` needs a 2K-tier source (a long side of at least 4096 px, or about 4 MP). A smaller source is refused; upscale it to `2K` or `4K` first.
 - For the sharpest result, generate at `2K` and upscale to `4K`, rather than upscaling a 1K image.
 
 ## Limits

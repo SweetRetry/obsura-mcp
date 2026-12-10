@@ -4,6 +4,7 @@ export default defineConfig({
   worker: {
     compatibility_date: "2026-10-01",
     compatibility_flags: ["nodejs_compat"],
+    limits: { cpu_ms: 300_000 },
   },
   cloudflare: {
     name: "void-media-mcp",
