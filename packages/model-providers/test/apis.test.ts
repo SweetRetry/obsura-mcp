@@ -199,11 +199,11 @@ describe("one product input, each provider's spelling", () => {
 
   it("passes Midjourney the user's own flags and refuses product controls", () => {
     const guide = { role: "reference", url: "https://r/g.png", mime: "image/png" } as const
-    const prompt = "a cat --ar 16:9 --v 7"
+    const prompt = "a cat --ar 16:9 --v 8.2"
     expect(callFor(model("Midjourney"), { prompt, references: [guide] })).toEqual({
       method: "POST",
       path: "/mj/submit/imagine",
-      body: { kind: "json", value: { prompt: "https://r/g.png a cat --ar 16:9 --v 7" } },
+      body: { kind: "json", value: { prompt: "https://r/g.png a cat --ar 16:9 --v 8.2" } },
     })
     expect(callFor(model("Midjourney"), { prompt: "an anime cat --niji 8" })).toMatchObject({
       body: { value: { prompt: "an anime cat --niji 8" } },

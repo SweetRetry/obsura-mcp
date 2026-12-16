@@ -1,11 +1,11 @@
 # Midjourney prompt guide
 
-Checked 2026-12-16 against the official Midjourney docs and on the live channel. Follow this guide over what you remember about Midjourney: parameters from V7 and earlier fail or misbehave on the current version.
+Checked 2026-12-16 against the official Midjourney docs and on the live channel. Follow this guide over what you remember about Midjourney: parameters from older versions fail or misbehave on V8 and V9.
 
 ## Version
 
 - The current and default version is **V9**, released 2026-12-09. The server adds `--v 9` to any prompt that names no `--v`, `--version` or `--niji`, so leave the version out.
-- Use another version only when the user names one. `--v 8.2` is the previous default, `--v 7` the one before. V8.0 is retired.
+- Use another version only when the user names one. `--v 8.2` is the previous default. V8.0 is retired. This guide covers V9 and V8.2 only.
 - There is no Niji for V9. The newest is `--niji 8`, which runs on the V8 generation and takes V8.2 parameters. Its `--iw` tops out at 2.
 
 ## How a prompt is built
@@ -51,21 +51,21 @@ Checked 2026-12-16 against the official Midjourney docs and on the live channel.
 - Midjourney documents `--edit` with up to four image URLs: the text becomes an instruction applied to those images. V9 images edit through the V8.2 Edit Model. It replaces Omni Reference, Character Reference and Retexture.
 - **It does not work through this server.** Tested 2026-12-16 with `--edit <url> --v 9`: the task succeeds, but the image after `--edit` is ignored and the result is a fresh image from the text alone. Do not use it, and tell the user when they ask for an edit of an existing image. Another model with the `image-edit` capability in `list_models` can do that.
 
-## Removed in V9
+## Not in V8 or V9
 
-These fail or do nothing on V9. Do not write them.
+These fail or do nothing on V8.2 and V9. Do not write them.
 
-| Old habit                   | On V9                                                               |
+| Old habit                   | On V8.2 and V9                                                      |
 | :-------------------------- | :------------------------------------------------------------------ |
-| `--oref`, `--ow`            | Unsupported since V8. No replacement here.                          |
-| `--cref`, `--cw`            | Legacy, V6 only. No replacement here.                               |
+| `--oref`, `--ow`            | Unsupported. No replacement here.                                   |
+| `--cref`, `--cw`            | Unsupported. No replacement here.                                   |
 | `--q`, `--quality`          | Unsupported. Resolution is `--hd` or `--sd`.                        |
 | `--style raw`               | Write `--raw`.                                                      |
-| `--sv`                      | Style reference versions exist for V6 and V7 only.                  |
+| `--sv`                      | Documented for older versions only. Leave it out.                   |
 | `--niji`                    | No V9 Niji. `--niji 8` switches the whole job to the V8 generation. |
-| `::` multi-prompts, weights | Unsupported since V7. Write one description.                        |
-| `--stop`                    | V6 and earlier only.                                                |
-| `--turbo`                   | Unsupported since V8.                                               |
+| `::` multi-prompts, weights | Unsupported. Write one description.                                 |
+| `--stop`                    | Unsupported.                                                        |
+| `--turbo`                   | Unsupported.                                                        |
 
 ## Not for this server
 
