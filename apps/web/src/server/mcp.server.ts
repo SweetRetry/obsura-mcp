@@ -167,11 +167,11 @@ function confirmation(batch: Checked[]) {
   }
   const line = ({ model, runs, quote }: Checked) =>
     `${model.name} (${model.modality}), ${runs} ${runs === 1 ? "run" : "runs"}, ${usd(quote)}`
-  if (batch.length === 1) return `Generate ${line(batch[0]!)} at list price?`
+  if (batch.length === 1) return `Run ${line(batch[0]!)} at list price?`
   const known = batch.every(({ quote }) => quote.usd !== null)
   const total = batch.reduce((sum, { quote }) => sum + (quote.usd ?? 0), 0)
   return [
-    `Generate ${batch.length} tasks at list price?`,
+    `Run ${batch.length} tasks at list price?`,
     ...batch.map((task, i) => `${i + 1}. ${line(task)}`),
     known
       ? `Total $${+total.toFixed(4)}`
@@ -180,7 +180,7 @@ function confirmation(batch: Checked[]) {
 }
 
 const INSTRUCTIONS =
-  "Obsura generates images, video and audio, and logs every task with its cost.\n1. list_models is a compact index of the models that are on: capabilities and runUsd, the list price of one run at default params.\n2. Before the first generate with a model, call get_model for its card: the params schema, reference rules, price and prompt guide. Follow the guide over what you remember about the model. Several models can be read in one call.\n3. generate sends every task the user asked for in one call, up to 6. The user may be asked to confirm the quote. Each run is billed, so keep runs at 1 unless asked for variations.\n4. get_tasks collects tasks still running, which video usually is. Output URLs are public: download an image to look at it before refining the prompt.\nAn operation such as editing a video or splitting an image into layers is its own model (a mode): find it in list_models by capability, not as a tool.\nlist_tasks searches earlier tasks; cost_report audits spend at list price."
+  "Obsura generates images, video and audio, and logs every task with its cost.\n1. list_models is a compact index of the models that are on: capabilities and runUsd, the list price of one run at default params.\n2. Before running a model for the first time, call get_model for its card: the params schema, reference rules, price and prompt guide. Follow the guide over what you remember about the model. Several models can be read in one call.\n3. run sends every task the user asked for in one call, up to 6. The user may be asked to confirm the quote. Each run is billed, so keep runs at 1 unless asked for variations.\n4. get_tasks collects tasks still running, which video usually is. Output URLs are public: download an image to look at it before refining the prompt.\nAn operation such as editing a video or splitting an image into layers is its own model (a mode): find it in list_models by capability, not as a tool.\nlist_tasks searches earlier tasks; cost_report audits spend at list price."
 
 const reference = z.object({
   url: z.url().describe("A public URL the provider can fetch."),
@@ -210,14 +210,14 @@ const TOOLS = {
   get_model: {
     title: "Get model cards",
     description:
-      "Model cards: the params JSON Schema, reference rules, runs, price and prompt guide. Read before the first generate with a model.",
+      "Model cards: the params JSON Schema, reference rules, runs, price and prompt guide. Read before running a model for the first time.",
     inputSchema: z.object({ models: z.array(modelKey).min(1).max(MAX_BATCH) }),
     annotations: { readOnlyHint: true },
   },
-  generate: {
-    title: "Generate media",
+  run: {
+    title: "Run models",
     description: [
-      `Generate 1 to ${MAX_BATCH} tasks in one call, each with its own model, prompt, params and references.`,
+      `Run 1 to ${MAX_BATCH} tasks in one call, each with its own model, prompt, params and references.`,
       "If any task is invalid nothing is recorded. A client_key per task makes a retry idempotent.",
       "Returns the tasks in order with their quotes and, once done, public output URLs.",
     ].join(" "),
@@ -363,7 +363,7 @@ export function mcpServer(caller: Caller) {
     }
   )
 
-  server.registerTool("generate", TOOLS.generate, async (input, ctx) => {
+  server.registerTool("run", TOOLS.run, async (input, ctx) => {
     const requests = input.tasks.map((task) => ({
       model: task.model,
       prompt: task.prompt,

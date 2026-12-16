@@ -8,10 +8,11 @@ Every MCP tool's name, description and input schema sit in the client's context 
 
 ## Decision
 
-- The tools are six fixed verbs: `list_models`, `get_model`, `generate`, `get_tasks`, `list_tasks`, `cost_report`. A new model, mode or param never adds a tool or a schema field.
+- The tools are six fixed verbs: `list_models`, `get_model`, `run`, `get_tasks`, `list_tasks`, `cost_report`. A new model, mode or param never adds a tool or a schema field.
 - A new operation (edit a video, split an image into layers, upscale) is a mode: its own catalog entry, found in `list_models` by capability.
 - Discovery is two-level. `list_models` is a compact index (id, name, modality, capabilities, run price). `get_model` returns model cards on demand: the params as JSON Schema derived from the catalog, reference rules, price and guide. A guide shared by several models is printed once per call.
-- `generate` takes `params` as a plain record. The server checks it against the model's catalog entry, the same data the card is derived from.
+- `run` takes `params` as a plain record. The server checks it against the model's catalog entry, the same data the card is derived from.
+- `generate` was renamed `run` on 2026-12-16, when Obsura became a catalog of models rather than a media site.
 - How to use the tools together lives once in the server's `instructions`, not in every tool description.
 - Results are JSON text only: no `structuredContent` copy, no resource links that repeat output URLs, numbers rounded to 4 places.
 
