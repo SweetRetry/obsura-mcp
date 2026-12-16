@@ -2,8 +2,8 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router"
 import {
   controlsOf,
   defaultsOf,
-  type MediaModel,
-  type MediaModality,
+  type Model,
+  type Modality,
   models,
   outputsOf,
   type Provider,
@@ -52,6 +52,7 @@ import {
   BookOpenIcon,
   FilmIcon,
   ImageIcon,
+  ListChecksIcon,
   MusicIcon,
   SearchIcon,
   SearchXIcon,
@@ -68,8 +69,8 @@ import { PageHeader } from "@/components/app/page-header"
 import { PageShell } from "@/components/app/page-shell"
 import { modelsPage, switchEntry } from "@/server/models.functions"
 
-const KINDS = { image: "Image", video: "Video", audio: "Audio" } as const
-const ORDER = Object.keys(KINDS) as MediaModality[]
+const KINDS = { image: "Image", video: "Video", audio: "Audio", decision: "Decision" } as const
+const ORDER = Object.keys(KINDS) as Modality[]
 const ALL = "all"
 
 const PROVIDER_BY_ID = new Map(providers.map((provider) => [provider.id, provider]))
@@ -213,14 +214,14 @@ function Models() {
               void navigate({
                 search: (prev) => ({
                   ...prev,
-                  kind: value === ALL ? undefined : (value as MediaModality),
+                  kind: value === ALL ? undefined : (value as Modality),
                 }),
               })
             }
           >
             <SelectTrigger aria-label="Type" className="w-36">
               <SelectValue>
-                {(value: string) => (value === ALL ? "All types" : KINDS[value as MediaModality])}
+                {(value: string) => (value === ALL ? "All types" : KINDS[value as Modality])}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -376,6 +377,7 @@ const MODALITY_ICON = {
   image: ImageIcon,
   video: FilmIcon,
   audio: MusicIcon,
+  decision: ListChecksIcon,
 } as const
 
 function ModelCard({
@@ -385,7 +387,7 @@ function ModelCard({
   held,
   missingKey,
 }: {
-  model: MediaModel
+  model: Model
   providerName: string
   on: boolean
   held: boolean
@@ -485,11 +487,13 @@ function ModelCard({
 
 const MAX_CHIPS = 3
 
-function priceLine(model: MediaModel) {
+function priceLine(model: Model) {
   const defaults = defaultsOf(model.params)
   const rates = model.price?.rates
   if (model.price?.per === "minute" && rates && !("by" in rates))
     return <PerUnit amount={dollars(usdOf(rates))} unit="min" />
+  if (model.modality === "decision" && rates && !("by" in rates))
+    return <PerUnit amount={dollars(usdOf(rates))} unit="M tokens" />
   const key =
     (rates && "by" in rates && rates.by) || (model.modality === "video" ? "resolution" : "quality")
   const spec = model.params[key]
@@ -520,7 +524,7 @@ const PerUnit = ({ amount, unit }: { amount: string; unit: string }) => (
   </span>
 )
 
-const UNIT = { image: "img", video: "s", audio: "track" } as const
+const UNIT = { image: "img", video: "s", audio: "track", decision: "call" } as const
 
 const dollars = (value: number) =>
   value >= 1 ? `$${value.toFixed(2)}` : `$${Number(value.toPrecision(2))}`
@@ -541,9 +545,12 @@ const CAPABILITIES: Record<string, string> = {
   "video-extend": "Extend",
   "multi-turn": "Multi-turn",
   "web-search": "Web search",
+  noul: "Yes / no",
+  choice: "Choice",
+  score: "Score",
 }
 
-const inputsOf = (model: MediaModel) =>
+const inputsOf = (model: Model) =>
   model.capabilities
     .filter((capability) => !capability.startsWith("text-to-"))
     .map((capability) => CAPABILITIES[capability] ?? capability)
@@ -554,7 +561,7 @@ function Details({
   on,
   held,
 }: {
-  model: MediaModel
+  model: Model
   providerName: string
   on: boolean
   held: boolean
@@ -644,7 +651,7 @@ const UNITS = {
   "million-tokens": "1M tokens",
 } as const
 
-function ListPrice({ model }: { model: MediaModel }) {
+function ListPrice({ model }: { model: Model }) {
   const price = model.price
   if (!price) return <p className="text-xs text-muted-foreground">No published price</p>
   const one = (rate: Rate) =>

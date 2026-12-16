@@ -2,10 +2,12 @@ import { describe, expect, it } from "vite-plus/test"
 
 import {
   apiOf,
+  costOf,
   type GenerationInput,
   maxRunsOf,
-  type MediaModel,
+  type Model,
   models,
+  quoteOf,
   resolveInput,
 } from "../src/index.ts"
 
@@ -15,13 +17,13 @@ const model = (name: string) => {
   return found
 }
 
-const callFor = (target: MediaModel, input: GenerationInput) => {
+const callFor = (target: Model, input: GenerationInput) => {
   const checked = resolveInput(target, input)
   if (!checked.ok) throw new Error(JSON.stringify(checked.issues))
   return apiOf(target).submit(target, checked.value)
 }
 
-const issuesOf = (target: MediaModel, input: GenerationInput) => {
+const issuesOf = (target: Model, input: GenerationInput) => {
   const checked = resolveInput(target, input)
   return checked.ok ? [] : checked.issues
 }
@@ -824,5 +826,89 @@ describe("one model, several ways to call it", () => {
         usage: { tokens: 100 },
       },
     })
+  })
+})
+
+describe("Gemini Decision 2", () => {
+  const decision = model("Gemini Decision 2")
+  const image = { role: "reference", url: "https://r/a.png", mime: "image/png" } as const
+  const questions = {
+    matches: { type: "noul", instructions: "Does it show a cat?" },
+    style: { type: "choice", instructions: "Which style?", criteria: { photo: "", drawing: "" } },
+  }
+
+  it("sends the prompt and references as content blocks and the questions as given", () => {
+    expect(
+      callFor(decision, {
+        prompt: "Made for: a cat",
+        references: [image, { role: "reference", url: "https://r/b.pdf", mime: "application/pdf" }],
+        params: { mediaResolution: "low" },
+        questions,
+      })
+    ).toEqual({
+      method: "POST",
+      path: "/v1beta/decisions",
+      body: {
+        kind: "json",
+        value: {
+          model: "gemini-decision-2",
+          input: [
+            { type: "text", text: "Made for: a cat" },
+            { type: "image", uri: "https://r/a.png", mime_type: "image/png", resolution: "low" },
+            {
+              type: "document",
+              uri: "https://r/b.pdf",
+              mime_type: "application/pdf",
+              resolution: "low",
+            },
+          ],
+          questions,
+        },
+      },
+    })
+  })
+
+  it("reads the answers and bills the reported input tokens", () => {
+    const answers = { matches: { type: "noul", noul: 0.9, confidence: 0.9 } }
+    const outcome = apiOf(decision).read({
+      answers,
+      usage: { total_input_tokens: 1304, total_output_tokens: 0 },
+    })
+    expect(outcome).toEqual({
+      state: "done",
+      result: { type: "decision", answers, usage: { tokens: 1304 } },
+    })
+    expect(costOf(decision, {}, { runs: 1, outputs: 1, tokens: 1304 })).toBeCloseTo(0.0001304, 10)
+    expect(quoteOf(decision, {}, 1).usd).toBeCloseTo(0.0262144, 10)
+  })
+
+  it("refuses what the decisions API would reject", () => {
+    expect(issuesOf(decision, { prompt: "", questions })).toEqual([
+      { path: "prompt", message: "Gemini Decision 2 needs a prompt or a reference to decide on" },
+    ])
+    expect(issuesOf(decision, { prompt: "x" })).toEqual([
+      { path: "questions", message: "Gemini Decision 2 needs questions" },
+    ])
+    expect(
+      issuesOf(decision, {
+        prompt: "x",
+        references: [{ role: "reference", url: "https://r/a.svg", mime: "image/svg+xml" }],
+        questions: { "bad key": { type: "noul", instructions: "?" } },
+      })
+    ).toEqual([
+      { path: "references.0", message: "Gemini Decision 2 cannot read image/svg+xml" },
+      { path: "questions.bad key", message: "key must be 1 to 64 of A-Z a-z 0-9 _ -" },
+    ])
+    expect(
+      issuesOf(decision, {
+        prompt: "",
+        references: [{ role: "reference", url: "https://r/a.mp4", mime: "video/mp4" }],
+        params: { mediaResolution: "ultra_high" },
+        questions,
+      })
+    ).toEqual([{ path: "params.mediaResolution", message: "ultra_high is for images only" }])
+    expect(issuesOf(model("Seedream 5.5"), { prompt: "a cat", questions })).toEqual([
+      { path: "questions", message: "Seedream 5.5 takes no questions" },
+    ])
   })
 })

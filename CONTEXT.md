@@ -1,12 +1,15 @@
 # Context
 
-- **Task.** One generation request: a prompt, params and references sent to one model `runs` times. Stored in `generation_task`. _Avoid_: job, generation (ambiguous).
+- **Task.** One request to one model: a prompt, params, references and, for a decision model, questions, sent `runs` times. Stored in `generation_task`. _Avoid_: job, generation (ambiguous).
+- **Modality.** What a model delivers: `image`, `video` or `audio` outputs, or `decision` answers. It sets how a task is checked, stored and shown. _Avoid_: kind, type, media type (a reference has a media, not a modality).
 - **Batch.** The 1 to 6 tasks one `run` call submits. They are checked together, so one invalid task records none, and approved together with at most one confirmation; each stays its own task. Not stored.
 - **MCP task.** A batch as a task of the MCP tasks extension (`io.modelcontextprotocol/tasks`), returned by `run` to a client that declares the extension; its id is the batch's task ids joined with commas. The client polls it with `tasks/get`. Not a task in the sense above. _Avoid_: job.
 - **Run.** One provider call inside a task. A task is billed per run; a Midjourney run delivers four outputs. Not the `run` tool, which submits a batch.
 - **Output.** A file a run delivered, copied to R2 under `o/<id>` and served at `<OUTPUTS_URL>/<id>.<ext>` (`https://files.obsura.sweetretry.dev` in production). The app's `/f/<id>.<ext>` serves the same file for older links and local dev. An output may also carry companion `text` (such as a song plan and lyrics) and an internal provider continuation handle.
+- **Question.** One typed ask a decision task puts to its model under the caller's own key: `noul` (yes or no), `choice` (one of 2 to 255 options) or `score` (a level on an ordered scale). Questions are the task's ask, not params. _Avoid_: prompt, check.
+- **Answers.** What a decision run delivers: per question key, the probabilities, the pick or score, and a confidence. Stored on the run in D1 and returned inline, never written to R2. Not an output.
 - **Continue.** A reference with role `continue` pointing to an earlier Obsura output URL so a `multi-turn` model edits that turn using its stored provider session instead of starting over. _Avoid_: raw provider interaction or session ids in caller inputs.
-- **Quote.** The list price of all of a task's runs, computed at submit (`quote_usd`).
+- **Quote.** The list price of all of a task's runs, computed at submit (`quote_usd`). For a decision model it is the most a run can cost, its full context window of input tokens.
 - **Cost.** The list price of the runs that delivered, or the tokens or seconds the provider reported times their price (`cost_usd`). Not an invoice.
 - **Auto-approve limit.** The quote total at or under which an Admin's batch runs without a confirmation, $0.30 unless changed on the Connect page. A batch whose quote is unknown always asks, and a client that can't show a confirmation is refused. _Avoid_: threshold, budget.
 - **Grant.** Leave for one MCP client to skip confirmations for an hour, until the quotes of everything it submitted in that hour reach $5. Given in a confirmation, ended on the Connect page or by revoking the client. _Avoid_: allowance, session.

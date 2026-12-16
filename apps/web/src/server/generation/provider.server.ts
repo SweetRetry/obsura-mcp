@@ -1,7 +1,7 @@
 import {
   apiOf,
   type HttpCall,
-  type MediaModel,
+  type Model,
   type Outcome,
   type Provider,
   providerOf,
@@ -135,7 +135,7 @@ async function errorOf(response: Response) {
 }
 
 async function send(
-  model: MediaModel,
+  model: Model,
   call: HttpCall,
   taskId: string,
   base64Paths: readonly (readonly string[])[]
@@ -199,7 +199,7 @@ async function send(
 
 async function settled(outcome: Outcome, files: StoredFile[]): Promise<Outcome> {
   const kept = new Set(
-    outcome.state === "done"
+    outcome.state === "done" && "results" in outcome.result
       ? outcome.result.results.flatMap(({ asset }) =>
           asset.kind === "stored" ? [asset.file.id] : []
         )
@@ -209,21 +209,13 @@ async function settled(outcome: Outcome, files: StoredFile[]): Promise<Outcome> 
   return outcome
 }
 
-export async function submitRun(
-  model: MediaModel,
-  input: ResolvedInput,
-  taskId: string
-): Promise<Sent> {
+export async function submitRun(model: Model, input: ResolvedInput, taskId: string): Promise<Sent> {
   const adapter = apiOf(model)
   const answer = await send(model, adapter.submit(model, input), taskId, adapter.base64Paths ?? [])
   return "ok" in answer ? settled(adapter.read(answer.ok), answer.files) : answer
 }
 
-export async function pollRun(
-  model: MediaModel,
-  taskId: string,
-  providerTask: string
-): Promise<Sent> {
+export async function pollRun(model: Model, taskId: string, providerTask: string): Promise<Sent> {
   const adapter = apiOf(model)
   if (!adapter.poll) return { state: "unknown", reason: `${model.name} has no task to poll` }
   const answer = await send(

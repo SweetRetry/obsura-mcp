@@ -4,7 +4,7 @@ import {
   costOf,
   inputsOf,
   maxRunsOf,
-  type MediaModel,
+  type Model,
   modelOf,
   models,
   type Params,
@@ -24,7 +24,16 @@ import { isOpen } from "@/lib/task-states"
 import { runInBackground } from "../edge-cache.server"
 import { warn } from "../log.server"
 import { pollRun, submitRun } from "./provider.server"
-import { filesOf, outputIdOfUrl, outputKey, producerOf, type Run, runOf } from "./runs.server"
+import {
+  deliveredOf,
+  filesOf,
+  outputCountOf,
+  outputIdOfUrl,
+  outputKey,
+  producerOf,
+  type Run,
+  runOf,
+} from "./runs.server"
 import { isOn, type Off, offOf } from "./switches.server"
 
 export type TaskRow = typeof generationTask.$inferSelect
@@ -35,7 +44,7 @@ const CONFIRM_MS = 24 * 3_600_000
 const CONNECTIONS_PER_INVOCATION = 6
 const CRON_CONCURRENCY = 4
 
-export const mediaModelOf = (key: string): MediaModel | undefined =>
+export const catalogModelOf = (key: string): Model | undefined =>
   modelOf(key) ?? models.find((model) => model.name === key)
 
 export type SubmitInput = {
@@ -43,12 +52,13 @@ export type SubmitInput = {
   prompt: string
   params?: Partial<Params>
   references?: Reference[]
+  questions?: unknown
   runs?: number
   clientKey?: string
 }
 
 export type CheckedTask = {
-  model: MediaModel
+  model: Model
   runs: number
   resolved: ResolvedInput
   quote: Quote
@@ -57,7 +67,7 @@ export type CheckedTask = {
 export type Submitted = { ok: TaskRow } | { refused: string }
 
 export function checkTaskWithOff(input: SubmitInput, off: Off): { refused: string } | CheckedTask {
-  const model = mediaModelOf(input.model)
+  const model = catalogModelOf(input.model)
   if (!model) return { refused: `Unknown model "${input.model}". Call list_models.` }
   if (!isOn(off, model))
     return { refused: `${model.name} is turned off. Call list_models for the models that are on.` }
@@ -69,6 +79,7 @@ export function checkTaskWithOff(input: SubmitInput, off: Off): { refused: strin
     prompt: input.prompt,
     params: input.params,
     references: input.references,
+    questions: input.questions,
   })
   if (!resolved.ok)
     return { refused: resolved.issues.map((issue) => `${issue.path} ${issue.message}`).join("; ") }
@@ -99,7 +110,7 @@ async function tasksByClientKeys(userId: string, clientKeys: string[]) {
 
 export async function checkContinuation(
   userId: string,
-  model: MediaModel,
+  model: Model,
   references: readonly Reference[]
 ): Promise<{ ok: true; session?: string } | { ok: false; reason: string }> {
   const source = references.find((reference) => reference.role === "continue")
@@ -112,7 +123,7 @@ export async function checkContinuation(
   const parent = await taskOf(producerId)
   if (!parent || parent.userId !== userId)
     return { ok: false, reason: "continue reference does not belong to you." }
-  const parentModel = mediaModelOf(parent.model)
+  const parentModel = catalogModelOf(parent.model)
   if (!parentModel || apiModelOf(parentModel) !== apiModelOf(model))
     return {
       ok: false,
@@ -176,6 +187,7 @@ export async function submitTasks(
           prompt: resolved.prompt,
           params: resolved.params,
           references: [...resolved.references],
+          questions: resolved.questions ?? null,
           runs,
           state: "queued" as const,
           quoteUsd: quote.usd,
@@ -230,7 +242,7 @@ export async function tasksOf(ids: string[]): Promise<(TaskRow | undefined)[]> {
   return ids.map((id) => byId.get(id))
 }
 
-const resolved = (run: Run) => "stored" in run || "failed" in run
+const resolved = (run: Run) => "stored" in run || "answers" in run || "failed" in run
 
 const storedIdsOf = (runs: Run[]) => filesOf(runs).map((file) => file.id)
 
@@ -249,7 +261,7 @@ async function lostRace(task: TaskRow, runs: Run[]): Promise<TaskRow> {
 }
 
 async function runClaimedTask(task: TaskRow, now: Date): Promise<void> {
-  const model = mediaModelOf(task.model)
+  const model = catalogModelOf(task.model)
   if (!model) {
     await end(task, "The model left the catalog.", now)
     return
@@ -265,6 +277,7 @@ async function runClaimedTask(task: TaskRow, now: Date): Promise<void> {
     params: task.params as Partial<Params>,
     references,
     ...(continuation.session && { continuation: continuation.session }),
+    ...(task.questions && { questions: task.questions }),
   }
   const sent = await Promise.all(
     Array.from({ length: task.runs }, () => submitRun(model, input, task.id))
@@ -309,7 +322,7 @@ export function advance(tasks: TaskRow[], pace: "request" | "cron"): Promise<Tas
 }
 
 async function advanceTask(task: TaskRow, now = new Date()): Promise<TaskRow> {
-  const model = mediaModelOf(task.model)
+  const model = catalogModelOf(task.model)
   if (!model) return end(task, "The model left the catalog.", now)
 
   if (task.state === "queued") {
@@ -339,7 +352,7 @@ async function advanceTask(task: TaskRow, now = new Date()): Promise<TaskRow> {
   return next(task, model, polled, now)
 }
 
-async function next(task: TaskRow, model: MediaModel, runs: Run[], now: Date): Promise<TaskRow> {
+async function next(task: TaskRow, model: Model, runs: Run[], now: Date): Promise<TaskRow> {
   const late = task.state === "confirming" && task.confirmUntil !== null && now > task.confirmUntil
   const final = runs.map((run): Run => ("lost" in run ? { failed: run.lost, billable: true } : run))
   if (final.every(resolved) || late) return settle(task, model, final, now)
@@ -361,13 +374,12 @@ async function next(task: TaskRow, model: MediaModel, runs: Run[], now: Date): P
   return updated ?? lostRace(task, runs)
 }
 
-async function settle(task: TaskRow, model: MediaModel, runs: Run[], now: Date): Promise<TaskRow> {
-  const delivered = runs.filter((run) => "stored" in run && run.stored.length)
-  const billed = (unit: keyof Usage) =>
-    delivered.reduce((sum, run) => sum + (("stored" in run && run[unit]) || 0), 0)
+async function settle(task: TaskRow, model: Model, runs: Run[], now: Date): Promise<TaskRow> {
+  const delivered = deliveredOf(runs)
+  const billed = (unit: keyof Usage) => delivered.reduce((sum, run) => sum + (run[unit] ?? 0), 0)
   const tokens = billed("tokens")
   const seconds = billed("seconds")
-  const outputs = delivered.reduce((sum, run) => sum + ("stored" in run ? run.stored.length : 0), 0)
+  const outputs = delivered.reduce((sum, run) => sum + outputCountOf(run), 0)
   const failures = runs.flatMap((run) =>
     "failed" in run
       ? [run.failed]

@@ -32,7 +32,7 @@ import { TaskState } from "@/components/app/task-state"
 import { isOpen } from "@/lib/task-states"
 import { Thumb } from "@/components/app/thumb"
 import { ModelSwatch, ShareMeter, SpendMix } from "@/components/ui/spend-mix"
-import { ago, modelName, runs, spend, usd } from "@/lib/format"
+import { ago, modelName, runs, spend, titleOf, usd } from "@/lib/format"
 import { consolePage } from "@/server/console.functions"
 
 const LazySpendChart = lazy(() =>
@@ -43,6 +43,7 @@ const MODALITY_LABEL = {
   image: "Image",
   video: "Video",
   audio: "Audio",
+  decision: "Decision",
 } as const
 
 export const Route = createFileRoute("/_app/")({
@@ -175,16 +176,17 @@ function ConsoleOverview() {
                       >
                         <Thumb
                           id={task.id}
-                          prompt={task.prompt}
+                          prompt={titleOf(task)}
                           outputs={task.outputs}
                           pending={isOpen(task.state)}
+                          answered={task.answers !== null}
                           thumbWidth={160}
                           eager
                           className="size-10 shrink-0"
                         />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs font-medium text-foreground">
-                            {task.prompt}
+                            {titleOf(task)}
                           </p>
                           <div className="mt-0.5 flex items-center justify-between gap-2">
                             <ModelLabel id={task.model} className="text-xs text-muted-foreground" />

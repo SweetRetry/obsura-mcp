@@ -46,7 +46,12 @@ describe("model cards", () => {
     }
   )
 
-  const MIME = { image: "image/png", video: "video/mp4", audio: "audio/mpeg" } as const
+  const MIME = {
+    image: "image/png",
+    video: "video/mp4",
+    audio: "audio/mpeg",
+    document: "application/pdf",
+  } as const
 
   test.each(models.map((model) => [model.id, model] as const))(
     "%s takes the references its card advertises, and needs one exactly when it says so",

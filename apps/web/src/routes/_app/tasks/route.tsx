@@ -45,7 +45,7 @@ import { TaskListProvider, useTaskList } from "@/components/app/task-list-contex
 import { STATE_LABEL, TaskState } from "@/components/app/task-state"
 import { isOpen, type State, TASK_STATES } from "@/lib/task-states"
 import { Thumb } from "@/components/app/thumb"
-import { ago, usd } from "@/lib/format"
+import { ago, titleOf, usd } from "@/lib/format"
 import { tasksPage } from "@/server/tasks.functions"
 
 const ALL = "all"
@@ -316,9 +316,10 @@ function TaskTable({ tasks }: { tasks: Task[] }) {
               <TableCell>
                 <Thumb
                   id={task.id}
-                  prompt={task.prompt}
+                  prompt={titleOf(task)}
                   outputs={task.outputs}
                   pending={isOpen(task.state)}
+                  answered={task.answers !== null}
                   thumbWidth={160}
                   className="size-11"
                 />
@@ -331,7 +332,7 @@ function TaskTable({ tasks }: { tasks: Task[] }) {
                   onClick={(event) => captureOrigin(event.currentTarget.closest("tr"))}
                   className="line-clamp-2 font-medium whitespace-normal text-foreground outline-none after:absolute after:inset-0 focus-visible:underline"
                 >
-                  {task.prompt}
+                  {titleOf(task)}
                 </Link>
               </TableCell>
               <TableCell>
@@ -369,9 +370,10 @@ function TaskGrid({ tasks }: { tasks: Task[] }) {
           >
             <Thumb
               id={task.id}
-              prompt={task.prompt}
+              prompt={titleOf(task)}
               outputs={task.outputs}
               pending={isOpen(task.state)}
+              answered={task.answers !== null}
               zoomOnHover
               thumbWidth={480}
               eager={index < 4}
@@ -379,7 +381,7 @@ function TaskGrid({ tasks }: { tasks: Task[] }) {
             />
             <div className="flex flex-1 flex-col gap-2 p-3">
               <p className="line-clamp-2 text-sm leading-snug font-medium text-foreground">
-                {task.prompt}
+                {titleOf(task)}
               </p>
               <div className="mt-auto flex items-center justify-between gap-2 pt-1">
                 <ModelLabel id={task.model} className="text-xs text-muted-foreground" />

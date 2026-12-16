@@ -28,12 +28,15 @@ export type Complexity = "low" | "medium" | "high"
 
 export type AudioFormat = "mp3" | "wav"
 
+export type MediaResolution = "auto" | "low" | "medium" | "high" | "ultra_high"
+
 export type Params = {
   aspectRatio: Shape
   resolution: Resolution
   quality: Quality
   complexity: Complexity
   format: AudioFormat
+  mediaResolution: MediaResolution
   count: number
   duration: number
   audio: boolean
@@ -71,6 +74,7 @@ export const PARAMS: { [K in ParamKey]: { label: string; widget: Widget; unit?: 
   quality: { label: "Quality", widget: "choice" },
   complexity: { label: "Complexity", widget: "choice" },
   format: { label: "Format", widget: "choice" },
+  mediaResolution: { label: "Media resolution", widget: "choice" },
   duration: { label: "Duration", widget: "slider", unit: "s" },
   count: { label: "Count", widget: "number" },
   layers: { label: "Layers", widget: "slider" },

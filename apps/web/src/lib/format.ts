@@ -1,3 +1,5 @@
+import type { Questions } from "@workspace/model-providers"
+
 import { modelOf } from "@workspace/model-providers"
 
 export const usd = (value: number | null | undefined) =>
@@ -34,3 +36,6 @@ export const dateTime = (iso: string, timeZone?: string) =>
 export const runs = (n: number) => `${n} ${n === 1 ? "run" : "runs"}`
 
 export const modelName = (id: string) => modelOf(id)?.name ?? id
+
+export const titleOf = (task: { prompt: string; questions: Questions | null }) =>
+  task.prompt || Object.values(task.questions ?? {})[0]?.instructions || ""

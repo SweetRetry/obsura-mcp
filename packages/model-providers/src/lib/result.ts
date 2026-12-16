@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import type { Answers } from "./decision"
 import type { MediaModality } from "./model"
 
 export const storedFile = z.object({
@@ -29,11 +30,9 @@ export type Output = {
 
 export type Usage = { tokens?: number; seconds?: number }
 
-export type GenerationResult = {
-  type: MediaModality
-  results: Output[]
-  usage?: Usage
-}
+export type GenerationResult =
+  | { type: MediaModality; results: Output[]; usage?: Usage }
+  | { type: "decision"; answers: Answers; usage?: Usage }
 
 export type Outcome =
   | { state: "pending"; taskId: string; progress?: number }

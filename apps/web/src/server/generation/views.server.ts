@@ -2,7 +2,7 @@ import { generationTask } from "@db/schema"
 import type { Layer } from "@workspace/model-providers"
 import { and, count, db, desc, eq, gte, lt, or, sql, sum } from "void/db"
 
-import { outputUrl } from "./runs.server"
+import { answersOf, outputUrl } from "./runs.server"
 import type { TaskRow } from "./tasks.server"
 
 export const COST_BASIS =
@@ -45,9 +45,11 @@ export function taskView(task: TaskRow) {
     prompt: task.prompt,
     params: task.params,
     references: task.references,
+    questions: task.questions,
     runs: task.runs,
     pendingRuns,
     outputs,
+    answers: answersOf(task.runStates),
     failure: task.failure,
     quoteUsd: task.quoteUsd,
     costUsd: task.costUsd,

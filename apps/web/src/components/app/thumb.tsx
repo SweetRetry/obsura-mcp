@@ -1,4 +1,4 @@
-import { FilmIcon, ImageIcon, ImageOffIcon, MusicIcon } from "lucide-react"
+import { FilmIcon, ImageIcon, ImageOffIcon, ListChecksIcon, MusicIcon } from "lucide-react"
 import { useState } from "react"
 
 import { GenerationOverlay } from "@/components/ui/generation-overlay"
@@ -18,6 +18,7 @@ export function Thumb({
   prompt,
   outputs,
   pending,
+  answered = false,
   className = "",
   zoomOnHover = false,
   thumbWidth = 480,
@@ -27,6 +28,7 @@ export function Thumb({
   prompt: string
   outputs: Output[]
   pending: boolean
+  answered?: boolean
   className?: string
   zoomOnHover?: boolean
   thumbWidth?: 160 | 480
@@ -45,13 +47,15 @@ export function Thumb({
   }
 
   const isImage = Boolean(first?.mime.startsWith("image/"))
-  const Icon = !first
-    ? ImageOffIcon
-    : isImage
-      ? ImageIcon
-      : first.mime.startsWith("video/")
-        ? FilmIcon
-        : MusicIcon
+  const Icon = answered
+    ? ListChecksIcon
+    : !first
+      ? ImageOffIcon
+      : isImage
+        ? ImageIcon
+        : first.mime.startsWith("video/")
+          ? FilmIcon
+          : MusicIcon
 
   return (
     <div

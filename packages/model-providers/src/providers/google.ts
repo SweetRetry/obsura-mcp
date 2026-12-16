@@ -1,7 +1,15 @@
+import geminiDecision2Guide from "../guides/gemini-decision-2.md?raw"
 import lyria4Guide from "../guides/lyria-4.md?raw"
 import nanoBanana3Guide from "../guides/nano-banana-3.md?raw"
-import type { MediaModel } from "../lib/model"
-import type { AudioFormat, Choice, Quality, Resolution, Shape } from "../lib/params"
+import type { Model } from "../lib/model"
+import type {
+  AudioFormat,
+  Choice,
+  MediaResolution,
+  Quality,
+  Resolution,
+  Shape,
+} from "../lib/params"
 import type { Pricing, Rate } from "../lib/price"
 import type { Provider } from "../lib/provider"
 
@@ -56,6 +64,29 @@ const resolution = (...options: Resolution[]): Choice<Resolution> => ({
   default: options[0]!,
 })
 
+const DECISION_CONTEXT_TOKENS = 262_144
+
+const DECISION_MIMES = [
+  ...["png", "jpeg", "webp", "heic", "heif", "gif", "bmp", "tiff"].map((type) => `image/${type}`),
+  ...[
+    "wav",
+    "mp3",
+    "mpeg",
+    "aiff",
+    "aac",
+    "ogg",
+    "flac",
+    "m4a",
+    "opus",
+    "webm",
+    "l16",
+    "alaw",
+    "mulaw",
+  ].map((type) => `audio/${type}`),
+  ...["mp4", "mpeg", "mov", "avi", "webm", "wmv", "x-flv", "3gpp"].map((type) => `video/${type}`),
+  "application/pdf",
+]
+
 const quality: Choice<Quality> = { options: ["low", "medium", "high"], default: "medium" }
 
 const nanoBanana3 = {
@@ -67,7 +98,7 @@ const nanoBanana3 = {
   guide: nanoBanana3Guide,
 } as const
 
-export const googleModels: MediaModel[] = [
+export const googleModels: Model[] = [
   {
     ...nanoBanana3,
     id: "gemini-nano-banana-3",
@@ -153,5 +184,23 @@ export const googleModels: MediaModel[] = [
     referenceMedia: ["audio"],
     guide: lyria4Guide,
     price: { per: "call", rates: usd(0.1) },
+  },
+  {
+    id: "gemini-decision-2",
+    provider: "google",
+    maker: "google",
+    name: "Gemini Decision 2",
+    modality: "decision",
+    api: "gemini-decision",
+    capabilities: ["noul", "choice", "score"],
+    params: {
+      mediaResolution: {
+        options: ["auto", "low", "medium", "high", "ultra_high"] as readonly MediaResolution[],
+        default: "auto",
+      },
+    },
+    referenceMimes: DECISION_MIMES,
+    guide: geminiDecision2Guide,
+    price: { per: "million-tokens", rates: usd(0.1), tokensOf: () => DECISION_CONTEXT_TOKENS },
   },
 ]

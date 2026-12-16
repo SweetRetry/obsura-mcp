@@ -1,5 +1,5 @@
 import { switchedOff } from "@db/schema"
-import type { MediaModel } from "@workspace/model-providers"
+import type { Model } from "@workspace/model-providers"
 import { and, db, eq } from "void/db"
 
 export type Off = { models: Set<string>; providers: Set<string> }
@@ -22,7 +22,7 @@ export async function offOf(): Promise<Off> {
   return toOff(await switchedOffQuery())
 }
 
-export const isOn = (off: Off, model: MediaModel) =>
+export const isOn = (off: Off, model: Model) =>
   !off.models.has(model.id) && !off.providers.has(model.provider)
 
 export async function setSwitch(kind: SwitchKind, id: string, on: boolean) {

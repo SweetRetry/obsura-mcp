@@ -2,9 +2,9 @@ import seedAudioGuide from "../guides/seed-audio.md?raw"
 import seedance20Guide from "../guides/seedance-2-0.md?raw"
 import seedance25Guide from "../guides/seedance-2-5.md?raw"
 import seedream55Guide from "../guides/seedream-5-5.md?raw"
-import type { MediaModel } from "../lib/model"
+import type { Model } from "../lib/model"
 import { ASPECT_RATIOS, type Params, type ParamSpec, type Resolution } from "../lib/params"
-import type { Pricing, Rate, Rates } from "../lib/price"
+import type { Inputs, Pricing, Rate, Rates } from "../lib/price"
 import type { Provider } from "../lib/provider"
 
 export const bytedance: Provider = {
@@ -33,7 +33,8 @@ const seedream55Price: Pricing = {
 
 const SEEDANCE_PIXELS: ByResolution = { "480p": 864 * 496, "720p": 1112 * 834 }
 
-function seedanceTokens({ resolution, duration }: Partial<Params>) {
+function seedanceTokens({ resolution, duration }: Partial<Params>, { videoIn }: Inputs) {
+  if (videoIn) return null
   const pixels = resolution && SEEDANCE_PIXELS[resolution]
   if (!pixels || !duration) return null
   return Math.ceil((pixels * (24 * duration + 1)) / 1024)
@@ -58,7 +59,7 @@ type SeedanceFamily = {
   guide: string
 }
 
-function seedance(family: SeedanceFamily): MediaModel[] {
+function seedance(family: SeedanceFamily): Model[] {
   const { id, name, resolutions, maxDuration, maxReferences, taskTypes, guide } = family
   const shared = {
     provider: "bytedance",
@@ -74,7 +75,7 @@ function seedance(family: SeedanceFamily): MediaModel[] {
     audio: { default: true },
     lastFrame: { default: false },
   } satisfies ParamSpec
-  const plain: MediaModel = {
+  const plain: Model = {
     ...shared,
     id,
     name,
@@ -98,7 +99,7 @@ function seedance(family: SeedanceFamily): MediaModel[] {
     price: seedancePrice(family.rates, family.videoInRates),
   }
   if (!taskTypes) return [plain]
-  const edit: MediaModel = {
+  const edit: Model = {
     ...shared,
     id: `${id}:edit`,
     apiModel: id,
@@ -111,7 +112,7 @@ function seedance(family: SeedanceFamily): MediaModel[] {
   return [plain, edit]
 }
 
-export const bytedanceModels: MediaModel[] = [
+export const bytedanceModels: Model[] = [
   {
     id: "doubao-seedream-5-5-261028",
     provider: "bytedance",

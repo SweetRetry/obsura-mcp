@@ -1,6 +1,6 @@
 # Obsura
 
-A remote MCP server for image, video and audio generation, in a Turborepo + pnpm workspace. It deploys one Cloudflare Worker with [Void](https://github.com/voidzero-dev/void) and TanStack Start. See README.md for what it does.
+A remote MCP server that runs image, video, audio and decision models, in a Turborepo + pnpm workspace. It deploys one Cloudflare Worker with [Void](https://github.com/voidzero-dev/void) and TanStack Start. See README.md for what it does.
 
 ## Where things go
 

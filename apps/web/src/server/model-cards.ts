@@ -1,27 +1,29 @@
 import {
   defaultsOf,
   maxRunsOf,
-  type MediaModel,
+  type Model,
   needsSourceOf,
   promptUseOf,
   type ParamKey,
   type ParamSpec,
   type Pricing,
+  questionsSchema,
   quoteOf,
   type Rate,
   type Rates,
   referenceMediaOf,
   rolesOf,
 } from "@workspace/model-providers"
+import { z } from "zod"
 
 const roundedNumbers = (_: string, field: unknown) =>
   typeof field === "number" ? +field.toFixed(4) : field
 
 export const toJson = (value: unknown) => JSON.stringify(value, roundedNumbers)
 
-const runUsdOf = (model: MediaModel) => quoteOf(model, defaultsOf(model.params), 1).usd
+const runUsdOf = (model: Model) => quoteOf(model, defaultsOf(model.params), 1).usd
 
-export const indexEntryOf = (model: MediaModel) => ({
+export const indexEntryOf = (model: Model) => ({
   id: model.id,
   name: model.name,
   modality: model.modality,
@@ -52,13 +54,14 @@ const paramsSchemaOf = (spec: ParamSpec) => ({
   additionalProperties: false,
 })
 
-function referencesOf(model: MediaModel) {
+function referencesOf(model: Model) {
   const roles = rolesOf(model)
   if (!roles.length) return "none"
   return {
     max: model.maxReferences,
     roles,
     media: referenceMediaOf(model),
+    mimes: model.referenceMimes,
     required: needsSourceOf(model) || undefined,
     framesOrReferences: model.framesAlone,
   }
@@ -92,17 +95,20 @@ function priceOf(price: Pricing | null) {
     .join("; ")
 }
 
-export const specOf = (model: MediaModel) => ({
+const QUESTIONS_SCHEMA = z.toJSONSchema(questionsSchema, { io: "input" })
+
+export const specOf = (model: Model) => ({
   ...indexEntryOf(model),
   prompt: promptUseOf(model),
   params: paramsSchemaOf(model.params),
+  ...(model.modality === "decision" && { questions: QUESTIONS_SCHEMA }),
   references: referencesOf(model),
   maxRuns: maxRunsOf(model),
   outputsPerRun: model.outputsPerRun,
   price: priceOf(model.price),
 })
 
-export function cardsOf(picked: MediaModel[]) {
+export function cardsOf(picked: Model[]) {
   const shown = new Map<string, string>()
   return picked.map((model) => {
     const spec = toJson(specOf(model))

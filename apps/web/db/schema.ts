@@ -1,3 +1,4 @@
+import type { Questions } from "@workspace/model-providers"
 import { sql } from "void/db"
 import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "void/schema-d1"
 
@@ -21,7 +22,7 @@ export const generationTask = sqliteTable(
     clientKey: text("client_key"),
     model: text("model").notNull(),
     provider: text("provider").notNull(),
-    modality: text("modality", { enum: ["image", "video", "audio"] }).notNull(),
+    modality: text("modality", { enum: ["image", "video", "audio", "decision"] }).notNull(),
     prompt: text("prompt").notNull(),
     params: text("params", { mode: "json" })
       .notNull()
@@ -29,6 +30,7 @@ export const generationTask = sqliteTable(
     references: text("references", { mode: "json" })
       .notNull()
       .$type<{ role: string; url: string; mime: string }[]>(),
+    questions: text("questions", { mode: "json" }).$type<Questions>(),
     runs: integer("runs").notNull(),
     state: text("state", { enum: TASK_STATES }).notNull(),
     runStates: text("run_states", { mode: "json" })

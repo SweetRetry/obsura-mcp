@@ -7,6 +7,7 @@ import {
   CircleAlertIcon,
   DownloadIcon,
   FileQuestionIcon,
+  FileTextIcon,
   MusicIcon,
   RefreshCwIcon,
 } from "lucide-react"
@@ -15,6 +16,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react"
 
 import { ModelLabel } from "@/components/app/model-label"
 import { CopyButton } from "@/components/app/copy-button"
+import { DecisionAnswers } from "@/components/app/decision-answers"
 import { LocalTime } from "@/components/app/local-time"
 import { Markdown } from "@/components/app/markdown"
 import { MediaPreview } from "@/components/app/media-preview"
@@ -39,7 +41,7 @@ export const Route = createFileRoute("/_app/tasks/$taskId")({
   component: TaskView,
 })
 
-const RATIO = { image: 1, video: 16 / 9, audio: 4 }
+const RATIO = { image: 1, video: 16 / 9, audio: 4, decision: 1 }
 
 const columnsOf = (tiles: number) =>
   tiles === 1
@@ -149,7 +151,9 @@ function TaskOutputs() {
         </Alert>
       )}
 
-      {tiles === 0 ? (
+      {task.questions ? (
+        <DecisionAnswers questions={task.questions} answers={task.answers} pending={open} />
+      ) : tiles === 0 ? (
         !task.failure && (
           <div className="flex flex-1 items-center justify-center">
             <p className="text-sm text-muted-foreground">No output delivered.</p>
@@ -256,7 +260,7 @@ function TaskOutputs() {
         </div>
       )}
 
-      {open && (
+      {open && !task.questions && (
         <div className="flex items-center justify-center gap-3 pt-1">
           <span className="text-xs text-muted-foreground">
             {waiting ? `${runs(waiting)} in progress` : "Saving outputs"}
@@ -284,17 +288,19 @@ function TaskFacts() {
 
   return (
     <>
-      <section className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-medium text-muted-foreground">Prompt</h2>
-          <CopyButton text={task.prompt} label="Copy prompt" />
-        </div>
-        <div className="rounded-lg border border-border/70 bg-background/60 p-3">
-          <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground">
-            {task.prompt}
-          </p>
-        </div>
-      </section>
+      {task.prompt && (
+        <section className="flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-medium text-muted-foreground">Prompt</h2>
+            <CopyButton text={task.prompt} label="Copy prompt" />
+          </div>
+          <div className="rounded-lg border border-border/70 bg-background/60 p-3">
+            <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground">
+              {task.prompt}
+            </p>
+          </div>
+        </section>
+      )}
 
       {task.references.length > 0 && (
         <section className="flex flex-col gap-2.5">
@@ -390,6 +396,19 @@ function ReferenceMedia({ url, mime }: { url: string; mime: string }) {
         <FileQuestionIcon className="size-4" aria-hidden="true" />
         <span className="text-xs">Expired</span>
       </div>
+    )
+  if (mime === "application/pdf")
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        aria-label="Open reference PDF"
+        className={`${box} flex-col gap-1 text-muted-foreground hover:text-foreground`}
+      >
+        <FileTextIcon className="size-4" aria-hidden="true" />
+        <span className="text-xs">PDF</span>
+      </a>
     )
   const media = [{ url, mime, alt: "Reference" }]
   if (mime.startsWith("video/"))

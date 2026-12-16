@@ -1,4 +1,4 @@
-import { type MediaModel, models, type Quote } from "@workspace/model-providers"
+import { type Model, models, type Quote } from "@workspace/model-providers"
 import {
   type CallToolResult,
   type ClientCapabilities,
@@ -21,7 +21,7 @@ import {
   checkContinuation,
   checkTaskWithOff,
   enqueueTasks,
-  mediaModelOf,
+  catalogModelOf,
   submitTasks,
   tasksByClientKeysQuery,
   tasksOf,
@@ -83,6 +83,7 @@ const taskResult = (view: TaskView) => ({
   state: view.state,
   model: view.model,
   outputs: view.outputs.map(({ bytes: _, ...output }) => output),
+  answers: view.answers ?? undefined,
   failure: view.failure ?? undefined,
   quoteUsd: view.quoteUsd ?? undefined,
   costUsd: view.costUsd ?? undefined,
@@ -108,6 +109,7 @@ const taskDetail = (view: TaskView) => ({
   prompt: view.prompt,
   params: view.params,
   references: view.references,
+  questions: view.questions ?? undefined,
   runs: view.runs,
   createdAt: view.createdAt,
 })
@@ -161,7 +163,7 @@ function canConfirm(capabilities: ClientCapabilities | undefined) {
   return !!elicitation && (elicitation.form !== undefined || Object.keys(elicitation).length === 0)
 }
 
-type Checked = { model: MediaModel; runs: number; quote: Quote }
+type Checked = { model: Model; runs: number; quote: Quote }
 
 function confirmation(batch: Checked[]) {
   const usd = ({ usd, price }: Quote) => {
@@ -213,12 +215,12 @@ function unconfirmable(approval: Extract<Approval, { approved: false }>, autoApp
 }
 
 const INSTRUCTIONS =
-  "Obsura generates images, video and audio, and logs every task with its cost.\n1. list_models is a compact index of the models that are on: capabilities and runUsd, the list price of one run at default params.\n2. Before running a model for the first time, call get_model for its card: the params schema, reference rules, price and prompt guide. Follow the guide over what you remember about the model. Several models can be read in one call.\n3. run sends every task the user asked for in one call, up to 6. A batch above the user's auto-approve limit, or without a fixed price, asks the user to confirm its quote. Each run is billed, so keep runs at 1 unless asked for variations.\n4. get_tasks collects tasks still running, which video usually is. Output URLs are public: download an image to look at it before refining the prompt.\nAn operation such as editing a video or splitting an image into layers is its own model (a mode): find it in list_models by capability, not as a tool.\nlist_tasks searches earlier tasks; cost_report audits spend at list price."
+  "Obsura runs models from several providers and logs every task with its cost. Most models make images, video or audio; decision models answer typed questions about an input with calibrated probabilities.\n1. list_models is a compact index of the models that are on: modality, capabilities and runUsd, the list price of one run at default params.\n2. Before running a model for the first time, call get_model for its card: the params schema, reference rules, questions schema for decision models, price and guide. Follow the guide over what you remember about the model. Several models can be read in one call.\n3. run sends every task the user asked for in one call, up to 6. A batch above the user's auto-approve limit, or without a fixed price, asks the user to confirm its quote. Each run is billed, so keep runs at 1 unless asked for variations.\n4. get_tasks collects tasks still running, which video usually is. Output URLs are public: download an image to look at it before refining the prompt. A decision task returns its answers inline.\nAn operation such as editing a video or splitting an image into layers is its own model (a mode): find it in list_models by capability, not as a tool.\nlist_tasks searches earlier tasks; cost_report audits spend at list price."
 
 const reference = z.object({
   url: z.url().describe("A public URL the provider can fetch."),
   role: z.enum(["reference", "first-frame", "last-frame", "mask", "continue"]).default("reference"),
-  mime: z.string().describe("e.g. image/png, video/mp4, audio/mpeg"),
+  mime: z.string().describe("e.g. image/png, video/mp4, audio/mpeg, application/pdf"),
 })
 
 const isoDate = z
@@ -233,10 +235,10 @@ const TOOLS = {
   list_models: {
     title: "List models",
     description:
-      "Compact index of the generation models that are on. get_model has each one's params, references, price and prompt guide.",
+      "Compact index of the models that are on. get_model has each one's params, references, price and prompt guide.",
     inputSchema: z.object({
-      modality: z.enum(["image", "video", "audio"]).optional(),
-      capability: z.string().optional().describe("e.g. image-edit, first-frame, video-edit"),
+      modality: z.enum(["image", "video", "audio", "decision"]).optional(),
+      capability: z.string().optional().describe("e.g. image-edit, first-frame, video-edit, score"),
     }),
     annotations: { readOnlyHint: true },
   },
@@ -252,7 +254,7 @@ const TOOLS = {
     description: [
       `Run 1 to ${MAX_BATCH} tasks in one call, each with its own model, prompt, params and references.`,
       "If any task is invalid nothing is recorded. A client_key per task makes a retry idempotent.",
-      "Returns the tasks in order with their quotes and, once done, public output URLs.",
+      "Returns the tasks in order with their quotes and, once done, public output URLs or answers.",
     ].join(" "),
     inputSchema: z.object({
       tasks: z
@@ -265,6 +267,12 @@ const TOOLS = {
               .optional()
               .describe("Keys from the params schema of the model's card; the rest take defaults."),
             references: z.array(reference).max(50).optional(),
+            questions: z
+              .record(z.string(), z.unknown())
+              .optional()
+              .describe(
+                "Decision models only: questions keyed by your own ids, shaped as the card's questions schema."
+              ),
             runs: z.number().int().min(1).max(4).default(1),
             client_key: z.string().max(200).optional(),
           })
@@ -322,7 +330,7 @@ const TOOLS = {
   },
 }
 
-const cardUri = (model: MediaModel) => `obsura://models/${encodeURIComponent(model.id)}`
+const cardUri = (model: Model) => `obsura://models/${encodeURIComponent(model.id)}`
 
 export function mcpServer(caller: Caller) {
   const server = new McpServer(
@@ -367,7 +375,7 @@ export function mcpServer(caller: Caller) {
   })
 
   server.registerTool("get_model", TOOLS.get_model, async (input) => {
-    const picked = input.models.map((key) => ({ key, model: mediaModelOf(key) }))
+    const picked = input.models.map((key) => ({ key, model: catalogModelOf(key) }))
     const unknown = picked.flatMap(({ key, model }) => (model ? [] : [`"${key}"`]))
     if (unknown.length) return refused(`Unknown model ${unknown.join(", ")}. Call list_models.`)
     const cards = cardsOf(picked.map(({ model }) => model!))
@@ -388,7 +396,7 @@ export function mcpServer(caller: Caller) {
     }),
     { title: "Model card", mimeType: "text/markdown" },
     async (uri, { id }) => {
-      const model = mediaModelOf(decodeURIComponent(String(id)))
+      const model = catalogModelOf(decodeURIComponent(String(id)))
       if (!model) throw new ProtocolError(ProtocolErrorCode.InvalidParams, "No such model.")
       return {
         contents: [{ uri: uri.href, mimeType: "text/markdown", text: cardsOf([model])[0]! }],
@@ -409,6 +417,7 @@ export function mcpServer(caller: Caller) {
       prompt: task.prompt,
       params: task.params as never,
       references: task.references,
+      questions: task.questions,
       runs: task.runs,
       clientKey: task.client_key,
     }))

@@ -1,4 +1,4 @@
-import type { MediaModel } from "../lib/model"
+import type { Model } from "../lib/model"
 import { ASPECT_RATIOS, type ParamSpec, type Quality, ratioOf } from "../lib/params"
 import type { Pricing, Rate } from "../lib/price"
 import { outputTokens } from "../lib/gpt-image"
@@ -38,7 +38,7 @@ const gptImage2Price: Pricing = {
   rates: { by: "quality", rates: { low: usd(0.006), medium: usd(0.053), high: usd(0.211) } },
 }
 
-export const tuziModels: MediaModel[] = [
+export const tuziModels: Model[] = [
   {
     id: "gpt-image-2",
     provider: "tuzi",

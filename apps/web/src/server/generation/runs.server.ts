@@ -1,4 +1,4 @@
-import type { Layer, Output, StoredFile, Usage } from "@workspace/model-providers"
+import type { Answers, Layer, Output, StoredFile, Usage } from "@workspace/model-providers"
 import env from "@env"
 import { storage } from "void/storage"
 
@@ -12,8 +12,21 @@ type Stored = StoredFile & { layer?: Layer; text?: string; session?: string }
 export type Run =
   | { pending: string; undelivered?: string }
   | ({ stored: Stored[] } & Usage)
+  | ({ answers: Answers } & Usage)
   | { failed: string; billable?: true }
   | { lost: string }
+
+type Delivered = Extract<Run, { stored: Stored[] } | { answers: Answers }>
+
+export const deliveredOf = (runs: Run[]) =>
+  runs.filter(
+    (run): run is Delivered => ("stored" in run && run.stored.length > 0) || "answers" in run
+  )
+
+export const outputCountOf = (run: Delivered) => ("stored" in run ? run.stored.length : 1)
+
+export const answersOf = (runs: Run[]) =>
+  runs.find((run): run is Extract<Run, { answers: Answers }> => "answers" in run)?.answers ?? null
 
 export const filesOf = (runs: Run[]) => runs.flatMap((run) => ("stored" in run ? run.stored : []))
 
@@ -216,6 +229,7 @@ export async function runOf(taskId: string, sent: Sent, providerTask?: string): 
   if (sent.state === "pending") return { pending: sent.taskId }
   if (sent.state === "failed") return { failed: sent.reason }
   if (sent.state === "unknown") return { lost: sent.reason }
+  if (sent.result.type === "decision") return { answers: sent.result.answers, ...sent.result.usage }
   if (!sent.result.results.length) return { failed: "The provider delivered no file." }
   try {
     const stored = await Promise.all(sent.result.results.map((output) => store(taskId, output)))

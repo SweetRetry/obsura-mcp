@@ -1,5 +1,5 @@
 import { mediaOf, type Reference } from "./input"
-import type { MediaModel } from "./model"
+import type { Model } from "./model"
 import { type ChoiceKey, defaultsOf, type Params } from "./params"
 import type { Usage } from "./result"
 
@@ -15,7 +15,7 @@ export type Pricing = {
   referenceImage?: Rate
 } & (
   | { per: "output" | "call" | "second" | "minute" }
-  | { per: "million-tokens"; tokensOf: (params: Partial<Params>) => number | null }
+  | { per: "million-tokens"; tokensOf: (params: Partial<Params>, inputs: Inputs) => number | null }
 )
 
 export type Price = Rate & { per: PriceUnit }
@@ -37,14 +37,14 @@ export function inputsOf(references: readonly Reference[]): Inputs {
   }
 }
 
-function rateOf(rates: Rates, model: MediaModel, params: Partial<Params>): Rate | null {
+function rateOf(rates: Rates, model: Model, params: Partial<Params>): Rate | null {
   if (!("by" in rates)) return rates
   const value = params[rates.by] ?? model.params[rates.by]?.default
   return value === undefined ? null : (rates.rates[value] ?? null)
 }
 
 export function priceOf(
-  model: MediaModel,
+  model: Model,
   params: Partial<Params> = {},
   inputs = NO_INPUTS
 ): Price | null {
@@ -54,16 +54,21 @@ export function priceOf(
   return rate && { ...rate, per: pricing.per }
 }
 
-export const outputsOf = (model: MediaModel, params: Partial<Params>) =>
+export const outputsOf = (model: Model, params: Partial<Params>) =>
   model.outputsPerRun ?? params.count ?? params.layers ?? 1
 
-function tokensUsd(model: MediaModel, params: Partial<Params>, price: Price): number | null {
+function tokensUsd(
+  model: Model,
+  params: Partial<Params>,
+  price: Price,
+  inputs: Inputs
+): number | null {
   if (model.price?.per !== "million-tokens") return null
-  const tokens = model.price.tokensOf({ ...defaultsOf(model.params), ...params })
+  const tokens = model.price.tokensOf({ ...defaultsOf(model.params), ...params }, inputs)
   return tokens === null ? null : usdOf(price, tokens / 1_000_000)
 }
 
-function runUsd(model: MediaModel, params: Partial<Params>, inputs: Inputs): number | null {
+function runUsd(model: Model, params: Partial<Params>, inputs: Inputs): number | null {
   const price = priceOf(model, params, inputs)
   if (!price) return null
   const references = model.price?.referenceImage
@@ -80,8 +85,7 @@ function runUsd(model: MediaModel, params: Partial<Params>, inputs: Inputs): num
     case "minute":
       return null
     case "million-tokens": {
-      if (inputs.videoIn) return null
-      const each = tokensUsd(model, params, price)
+      const each = tokensUsd(model, params, price, inputs)
       return each === null ? null : each * outputs + references
     }
   }
@@ -90,7 +94,7 @@ function runUsd(model: MediaModel, params: Partial<Params>, inputs: Inputs): num
 export type Quote = { usd: number | null; price: Price | null }
 
 export function quoteOf(
-  model: MediaModel,
+  model: Model,
   params: Partial<Params>,
   runs: number,
   inputs = NO_INPUTS
@@ -100,7 +104,7 @@ export function quoteOf(
 }
 
 export function costOf(
-  model: MediaModel,
+  model: Model,
   params: Partial<Params>,
   delivered: { runs: number; outputs: number } & Usage,
   inputs = NO_INPUTS
@@ -114,7 +118,7 @@ export function costOf(
   if (price.per === "million-tokens" && delivered.tokens !== undefined)
     return usdOf(price, delivered.tokens / 1_000_000) + references
   if (price.per === "million-tokens") {
-    const each = tokensUsd(model, params, price)
+    const each = tokensUsd(model, params, price, inputs)
     return each === null ? null : each * delivered.outputs + references
   }
   if (price.per === "minute" && delivered.seconds !== undefined)

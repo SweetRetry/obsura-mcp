@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { Reference } from "../lib/input"
-import { apiModelOf, type MediaModel, type Mode } from "../lib/model"
+import { apiModelOf, type Model, type Mode } from "../lib/model"
 import type { Params, Quality } from "../lib/params"
 import { storedFile } from "../lib/result"
 
@@ -43,7 +43,7 @@ const layersPrompt = (layers: number, prompt: string) =>
     .filter(Boolean)
     .join(" ")
 
-const textOf = (model: MediaModel, prompt: string, params: Partial<Params>) =>
+const textOf = (model: Model, prompt: string, params: Partial<Params>) =>
   model.mode === "layers" ? layersPrompt(params.layers ?? 3, prompt) : prompt
 
 function partsOf(references: readonly Reference[]) {

@@ -1,16 +1,16 @@
 # Obsura
 
-Obsura is a remote MCP server on Cloudflare, served at `https://obsura.sweetretry.dev`, that lets Claude Code generate images, video and audio through ByteDance Ark, Google AI Studio and Tu-zi, with a task log and a cost audit. Built on [void-starter](https://github.com/SweetRetry/void-starter); the model catalog comes from olio-void's `packages/model-providers`, without chat models or credits.
+Obsura is a remote MCP server on Cloudflare, served at `https://obsura.sweetretry.dev`, that lets Claude Code run models through ByteDance Ark, Google AI Studio and Tu-zi, with a task log and a cost audit. Most models make images, video or audio; decision models answer typed questions about an input with calibrated probabilities. Built on [void-starter](https://github.com/SweetRetry/void-starter); the model catalog comes from olio-void's `packages/model-providers`, without credits. See [docs/adr/0002-models-beyond-media.md](docs/adr/0002-models-beyond-media.md).
 
 ## What it does
 
-- **MCP tools** at `/mcp` (Streamable HTTP): `list_models` (a compact index of the models that are on), `get_model` (model cards: each model's params as JSON Schema, reference rules, price and prompt guide; also MCP resources at `obsura://models/<model id>`), `run` (a batch of 1 to 6 tasks per call; a client that supports elicitation on protocol 2026-07-28 is sent one confirmation with every task's quote before anything is billed), `get_tasks` (a whole batch in one call), `list_tasks` (searchable log), `cost_report`. The tool list stays fixed as the catalog grows; see [docs/adr/0001-fixed-mcp-tool-surface.md](docs/adr/0001-fixed-mcp-tool-surface.md).
+- **MCP tools** at `/mcp` (Streamable HTTP): `list_models` (a compact index of the models that are on), `get_model` (model cards: each model's params as JSON Schema, reference rules, questions schema for decision models, price and guide; also MCP resources at `obsura://models/<model id>`), `run` (a batch of 1 to 6 tasks per call; a client that supports elicitation on protocol 2026-07-28 is sent one confirmation with every task's quote before anything is billed), `get_tasks` (a whole batch in one call), `list_tasks` (searchable log), `cost_report`. The tool list stays fixed as the catalog grows; see [docs/adr/0001-fixed-mcp-tool-surface.md](docs/adr/0001-fixed-mcp-tool-surface.md).
 - **Standard MCP auth.** OAuth 2.1 with PKCE, dynamic client registration and RFC 9728 discovery, served by Better Auth's `mcp()` plugin. Access tokens are JWTs bound to `/mcp`.
 - **Allowlisted admins.** Sign-in is Google only, and only the addresses in the `ADMIN_EMAILS` secret get an account or a session. Each admin sees its own tasks and costs.
 - **Tasks.** Each request is a row in D1 that moves queued → running → succeeded | partial | failed (`confirming` while a lost run may still deliver). A queue sends each task to its provider, and a cron advances open tasks every minute.
-- **Outputs in R2.** Every delivered file is copied to R2 at once and served through Cloudflare's CDN at `files.obsura.sweetretry.dev/<random id>.<ext>`.
+- **Outputs in R2.** Every delivered file is copied to R2 at once and served through Cloudflare's CDN at `files.obsura.sweetretry.dev/<random id>.<ext>`. Decision answers stay on the task and come back inline.
 - **Cost audit.** Each task records its quote at submit, its cost for what delivered, provider-reported tokens, the price it used, and runs that may have been billed without delivering. Prices are catalog list prices in USD (CNY at a pinned rate), not invoices.
-- **Web.** `/sign-in`, `/consent`, and `/` with the cost audit and a searchable generation log.
+- **Web.** `/sign-in`, `/consent`, and `/` with the cost audit and a searchable task log.
 
 ## Use it from Claude Code
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test"
 
-import { apiOf, type GenerationInput, type MediaModel, models, resolveInput } from "../src/index.ts"
+import { apiOf, type GenerationInput, type Model, models, resolveInput } from "../src/index.ts"
 
 const model = (name: string) => {
   const found = models.find((entry) => entry.name === name)
@@ -8,7 +8,7 @@ const model = (name: string) => {
   return found
 }
 
-const callFor = (target: MediaModel, input: GenerationInput) => {
+const callFor = (target: Model, input: GenerationInput) => {
   const checked = resolveInput(target, input)
   if (!checked.ok) throw new Error(JSON.stringify(checked.issues))
   return apiOf(target).submit(target, checked.value)

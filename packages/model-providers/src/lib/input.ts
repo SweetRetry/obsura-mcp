@@ -1,9 +1,11 @@
+import { answersFit, type Questions, questionsSchema } from "./decision"
 import {
   type Capability,
   hasCapability,
   type MediaModality,
-  type MediaModel,
+  type Model,
   needsSourceOf,
+  type ReferenceMedia,
   promptUseOf,
 } from "./model"
 import { defaultsOf, type ParamKey, type Params } from "./params"
@@ -34,7 +36,8 @@ const GUIDE_CAPABILITIES: Capability[] = [
   "reference-to-audio",
 ]
 
-export function rolesOf(model: MediaModel): ReferenceRole[] {
+export function rolesOf(model: Model): ReferenceRole[] {
+  if (model.referenceMimes) return ["reference"]
   const special = (Object.keys(ROLE_CAPABILITIES) as (keyof typeof ROLE_CAPABILITIES)[]).filter(
     (role) => hasCapability(model, ROLE_CAPABILITIES[role])
   )
@@ -42,12 +45,16 @@ export function rolesOf(model: MediaModel): ReferenceRole[] {
   return guided ? ["reference", ...special] : special
 }
 
-export const mediaOf = (reference: Reference) => reference.mime.split("/")[0] as MediaModality
+export const mediaOf = (reference: Pick<Reference, "mime">): ReferenceMedia =>
+  reference.mime === "application/pdf"
+    ? "document"
+    : (reference.mime.split("/")[0] as MediaModality)
 
 export type GenerationInput = {
   prompt: string
   references?: readonly Reference[]
   params?: Partial<Params>
+  questions?: unknown
 }
 
 export type ResolvedInput = {
@@ -55,13 +62,14 @@ export type ResolvedInput = {
   references: readonly Reference[]
   params: Partial<Params>
   continuation?: string
+  questions?: Questions
 }
 
 export type Issue = { path: string; message: string }
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; issues: Issue[] }
 
-function capabilitiesFor(model: MediaModel, reference: Reference, guides: number): Capability[] {
+function capabilitiesFor(model: Model, reference: Reference, guides: number): Capability[] {
   if (reference.role !== "reference") return [ROLE_CAPABILITIES[reference.role]]
   if (model.modality === "audio") return ["reference-to-audio"]
   if (model.modality === "video") {
@@ -75,7 +83,13 @@ function capabilitiesFor(model: MediaModel, reference: Reference, guides: number
     : ["image-edit", "multi-reference", "layer-decomposition", "upscale", "svg"]
 }
 
-function referenceIssue(model: MediaModel, reference: Reference, guides: number): string | null {
+function referenceIssue(model: Model, reference: Reference, guides: number): string | null {
+  if (model.referenceMimes) {
+    if (reference.role !== "reference") return `${model.name} takes only plain references`
+    return model.referenceMimes.includes(reference.mime)
+      ? null
+      : `${model.name} cannot read ${reference.mime}`
+  }
   if (!MEDIA.has(reference.mime.split("/")[0] ?? ""))
     return `${reference.mime} is not image, video or audio`
   if (reference.role === "continue" && mediaOf(reference) !== model.modality)
@@ -94,14 +108,16 @@ function referenceIssue(model: MediaModel, reference: Reference, guides: number)
     : `${model.name} does not support ${needs.join(" or ")}`
 }
 
-export function referenceMediaOf(model: MediaModel): MediaModality[] {
+export function referenceMediaOf(model: Model): ReferenceMedia[] {
+  if (model.referenceMimes)
+    return [...new Set(model.referenceMimes.map((mime) => mediaOf({ mime })))]
   if (!rolesOf(model).includes("reference")) return ["image"]
   return (["image", "video", "audio"] as const).filter(
     (media) => !referenceIssue(model, { role: "reference", url: "", mime: `${media}/*` }, 1)
   )
 }
 
-function checkParam(model: MediaModel, key: ParamKey, value: unknown): string | null {
+function checkParam(model: Model, key: ParamKey, value: unknown): string | null {
   const spec = model.params[key]
   if (!spec) return `${model.name} has no ${key} control`
   if ("options" in spec) {
@@ -117,7 +133,7 @@ function checkParam(model: MediaModel, key: ParamKey, value: unknown): string | 
   return typeof value === "boolean" ? null : "must be true or false"
 }
 
-export function resolveInput(model: MediaModel, input: GenerationInput): Checked<ResolvedInput> {
+export function resolveInput(model: Model, input: GenerationInput): Checked<ResolvedInput> {
   const issues: Issue[] = []
   const prompt = input.prompt.trim()
   const promptUse = promptUseOf(model)
@@ -158,9 +174,50 @@ export function resolveInput(model: MediaModel, input: GenerationInput): Checked
     })
   }
 
-  if (issues.length) return { ok: false, issues }
-  return {
-    ok: true,
-    value: { prompt, references, params: { ...defaultsOf(model.params), ...given } },
+  const params = { ...defaultsOf(model.params), ...given }
+  const questions =
+    model.modality === "decision" ? questionsOf(model, input.questions, issues) : undefined
+  if (model.modality === "decision") {
+    if (!prompt && !references.length)
+      issues.push({
+        path: "prompt",
+        message: `${model.name} needs a prompt or a reference to decide on`,
+      })
+    if (
+      params.mediaResolution === "ultra_high" &&
+      references.some((reference) => mediaOf(reference) !== "image")
+    )
+      issues.push({ path: "params.mediaResolution", message: "ultra_high is for images only" })
+  } else if (input.questions !== undefined) {
+    issues.push({ path: "questions", message: `${model.name} takes no questions` })
   }
+
+  if (issues.length) return { ok: false, issues }
+  return { ok: true, value: { prompt, references, params, ...(questions && { questions }) } }
+}
+
+function questionsOf(model: Model, raw: unknown, issues: Issue[]): Questions | undefined {
+  if (raw === undefined) {
+    issues.push({ path: "questions", message: `${model.name} needs questions` })
+    return undefined
+  }
+  const parsed = questionsSchema.safeParse(raw)
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues)
+      issues.push({ path: ["questions", ...issue.path].join("."), message: issue.message })
+    return undefined
+  }
+  for (const [key, { type }] of Object.entries(parsed.data)) {
+    if (!hasCapability(model, type))
+      issues.push({
+        path: `questions.${key}.type`,
+        message: `${model.name} does not answer ${type}`,
+      })
+  }
+  if (!answersFit(parsed.data))
+    issues.push({
+      path: "questions",
+      message: "would answer more than Obsura stores per task; split them",
+    })
+  return parsed.data
 }
