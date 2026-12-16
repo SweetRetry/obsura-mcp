@@ -16,8 +16,11 @@ import {
 } from "@workspace/model-providers"
 import { z } from "zod"
 
+const rounded = (value: number) =>
+  Math.abs(value) >= 1 ? +value.toFixed(4) : +value.toPrecision(4)
+
 const roundedNumbers = (_: string, field: unknown) =>
-  typeof field === "number" ? +field.toFixed(4) : field
+  typeof field === "number" ? rounded(field) : field
 
 export const toJson = (value: unknown) => JSON.stringify(value, roundedNumbers)
 

@@ -1,7 +1,7 @@
 import { modelOf, models, resolveInput } from "@workspace/model-providers"
 import { describe, expect, test } from "vite-plus/test"
 
-import { cardsOf, specOf } from "../src/server/model-cards"
+import { cardsOf, specOf, toJson } from "../src/server/model-cards"
 
 describe("model cards", () => {
   test("describe a model's inputs, runs and price from the catalog", () => {
@@ -78,6 +78,12 @@ describe("model cards", () => {
       }
     }
   )
+
+  test("keep a microdollar cost visible while rounding the rest", () => {
+    expect(toJson({ costUsd: 0.000048, p: 0.98765, quoteUsd: 12.345678, zero: 0 })).toBe(
+      '{"costUsd":0.000048,"p":0.9877,"quoteUsd":12.3457,"zero":0}'
+    )
+  })
 
   test("print a shared prompt guide once per call", () => {
     const cards = cardsOf([

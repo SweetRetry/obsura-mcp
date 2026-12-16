@@ -5,7 +5,9 @@ import { modelOf } from "@workspace/model-providers"
 export const usd = (value: number | null | undefined) =>
   value === null || value === undefined
     ? "—"
-    : `$${value.toFixed(value !== 0 && Math.abs(value) < 1 ? 4 : 2)}`
+    : value !== 0 && Math.abs(value) < 0.0001
+      ? `$${+value.toPrecision(2)}`
+      : `$${value.toFixed(value !== 0 && Math.abs(value) < 1 ? 4 : 2)}`
 
 const cents = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
 

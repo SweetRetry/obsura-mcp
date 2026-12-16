@@ -14,7 +14,7 @@ Every MCP tool's name, description and input schema sit in the client's context 
 - `run` takes `params` as a plain record. The server checks it against the model's catalog entry, the same data the card is derived from.
 - `generate` was renamed `run` on 2026-12-16, when Obsura became a catalog of models rather than a media site; see [0002](0002-models-beyond-media.md).
 - How to use the tools together lives once in the server's `instructions`, not in every tool description.
-- Results are JSON text only: no `structuredContent` copy, no resource links that repeat output URLs, numbers rounded to 4 places.
+- Results are JSON text only: no `structuredContent` copy, no resource links that repeat output URLs, numbers rounded to 4 decimal places, or to 4 significant digits below 1 so that a cost of a few microdollars is not shown as 0.
 
 ## Considered
 
