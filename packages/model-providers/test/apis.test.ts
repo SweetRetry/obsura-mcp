@@ -569,6 +569,148 @@ describe("Suno through Tu-zi", () => {
   })
 })
 
+describe("Lyria 4 through Google AI Studio", () => {
+  const lyria = model("Lyria 4")
+  const riff = { role: "reference", url: "https://r/riff.wav", mime: "audio/wav" } as const
+  const prev = { role: "continue", url: "https://r/prev.mp3", mime: "audio/mpeg" } as const
+
+  it("submits background interactions, opts into WAV only when asked, and sends instrumental refs", () => {
+    expect(callFor(lyria, { prompt: "solo piano" })).toEqual({
+      method: "POST",
+      path: "/v1beta/interactions",
+      body: {
+        kind: "json",
+        value: {
+          model: "lyria-4",
+          input: "solo piano",
+          background: true,
+          store: true,
+        },
+      },
+    })
+    expect(
+      callFor(lyria, {
+        prompt: "build around this riff",
+        references: [riff],
+        params: { format: "wav" },
+      })
+    ).toEqual({
+      method: "POST",
+      path: "/v1beta/interactions",
+      body: {
+        kind: "json",
+        value: {
+          model: "lyria-4",
+          input: [
+            { type: "text", text: "build around this riff" },
+            { type: "audio", uri: "https://r/riff.wav", mime_type: "audio/wav" },
+          ],
+          background: true,
+          store: true,
+          response_format: { type: "audio", mime_type: "audio/wav" },
+        },
+      },
+    })
+  })
+
+  it("chains multi-turn edits via previous_interaction_id without resending the continued clip", () => {
+    const checked = resolveInput(lyria, {
+      prompt: "add a cello counter-melody",
+      references: [prev, riff],
+      params: { format: "wav" },
+    })
+    expect(checked.ok).toBe(true)
+    if (!checked.ok) return
+    expect(apiOf(lyria).submit(lyria, { ...checked.value, continuation: "v1_prev" })).toEqual({
+      method: "POST",
+      path: "/v1beta/interactions",
+      body: {
+        kind: "json",
+        value: {
+          model: "lyria-4",
+          input: [
+            { type: "text", text: "add a cello counter-melody" },
+            { type: "audio", uri: "https://r/riff.wav", mime_type: "audio/wav" },
+          ],
+          background: true,
+          store: true,
+          previous_interaction_id: "v1_prev",
+          response_format: { type: "audio", mime_type: "audio/wav" },
+        },
+      },
+    })
+  })
+
+  it("restricts external references to audio and allows at most one continue reference", () => {
+    const photo = { role: "reference", url: "https://r/p.png", mime: "image/png" } as const
+    const clip = { role: "reference", url: "https://r/c.mp4", mime: "video/mp4" } as const
+    const wrongContinue = { role: "continue", url: "https://r/p.png", mime: "image/png" } as const
+    expect(issuesOf(lyria, { prompt: "song", references: [photo] })).toEqual([
+      { path: "references.0", message: "Lyria 4 only takes audio references" },
+    ])
+    expect(issuesOf(lyria, { prompt: "song", references: [clip] })).toEqual([
+      { path: "references.0", message: "Lyria 4 only takes audio references" },
+    ])
+    expect(issuesOf(lyria, { prompt: "edit", references: [wrongContinue] })).toEqual([
+      { path: "references.0", message: "Lyria 4 can only continue audio outputs" },
+    ])
+    expect(issuesOf(lyria, { prompt: "edit", references: [prev, prev] })).toEqual([
+      { path: "references", message: "takes at most one continue reference" },
+    ])
+    expect(issuesOf(model("Seed Audio 1.5"), { prompt: "edit", references: [prev] })).toEqual([
+      { path: "references.0", message: "Seed Audio 1.5 does not support multi-turn" },
+    ])
+  })
+
+  it("polls interactions and extracts stored audio, companion song plan and session id", () => {
+    const api = apiOf(lyria)
+    expect(api.base64Paths).toEqual([["steps", "content", "data"]])
+    expect(api.read({ id: "v1_abc", status: "in_progress" })).toEqual({
+      state: "pending",
+      taskId: "v1_abc",
+    })
+    expect(api.poll?.call("v1_abc")).toEqual({
+      method: "GET",
+      path: "/v1beta/interactions/v1_abc",
+    })
+    const file = { id: "f1", mime: "audio/wav", bytes: 8_669_412, durationMs: 45_153 }
+    expect(
+      api.poll?.read({
+        id: "v1_abc",
+        status: "completed",
+        steps: [
+          { type: "user_input", content: [{ type: "text", text: "solo piano" }] },
+          { type: "model_output", content: [{ type: "text", text: "# Serene Sketch\n\n## A" }] },
+          { type: "thought", signature: "sig" },
+          {
+            type: "model_output",
+            content: [{ type: "audio", mime_type: "audio/wav", data: file }],
+          },
+        ],
+      })
+    ).toEqual({
+      state: "done",
+      result: {
+        type: "audio",
+        results: [
+          {
+            asset: { kind: "stored", file },
+            text: "# Serene Sketch\n\n## A",
+            session: "v1_abc",
+          },
+        ],
+      },
+    })
+    expect(
+      api.poll?.read({
+        id: "v1_abc",
+        status: "failed",
+        errors: [{ code: "NOT_FOUND", message: "Audio URL not found" }],
+      })
+    ).toEqual({ state: "failed", reason: "Audio URL not found" })
+  })
+})
+
 describe("one model, several ways to call it", () => {
   const photo = { role: "reference", url: "https://r/p.png", mime: "image/png" } as const
   const clip = { role: "reference", url: "https://r/c.mp4", mime: "video/mp4" } as const

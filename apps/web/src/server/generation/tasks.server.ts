@@ -1,5 +1,6 @@
 import { generationTask } from "@db/schema"
 import {
+  apiModelOf,
   costOf,
   inputsOf,
   maxRunsOf,
@@ -23,7 +24,7 @@ import { isOpen } from "@/lib/task-states"
 import { runInBackground } from "../edge-cache.server"
 import { warn } from "../log.server"
 import { pollRun, submitRun } from "./provider.server"
-import { filesOf, outputKey, type Run, runOf } from "./runs.server"
+import { filesOf, outputIdOfUrl, outputKey, producerOf, type Run, runOf } from "./runs.server"
 import { isOn, type Off, offOf } from "./switches.server"
 
 export type TaskRow = typeof generationTask.$inferSelect
@@ -96,6 +97,33 @@ async function tasksByClientKeys(userId: string, clientKeys: string[]) {
   return map
 }
 
+export async function checkContinuation(
+  userId: string,
+  model: MediaModel,
+  references: readonly Reference[]
+): Promise<{ ok: true; session?: string } | { ok: false; reason: string }> {
+  const source = references.find((reference) => reference.role === "continue")
+  if (!source) return { ok: true }
+  const fileId = outputIdOfUrl(source.url)
+  if (!fileId) return { ok: false, reason: "continue reference must be an Obsura output URL." }
+  const producerId = await producerOf(source.url)
+  if (!producerId)
+    return { ok: false, reason: "continue reference does not match a stored output." }
+  const parent = await taskOf(producerId)
+  if (!parent || parent.userId !== userId)
+    return { ok: false, reason: "continue reference does not belong to you." }
+  const parentModel = mediaModelOf(parent.model)
+  if (!parentModel || apiModelOf(parentModel) !== apiModelOf(model))
+    return {
+      ok: false,
+      reason: `continue reference came from ${parent.model}, not ${model.name}.`,
+    }
+  const file = filesOf(parent.runStates).find((entry) => entry.id === fileId)
+  if (!file?.session)
+    return { ok: false, reason: "continue reference has no saved provider session." }
+  return { ok: true, session: file.session }
+}
+
 export async function submitTasks(
   owner: { userId: string; clientId: string | null },
   inputs: SubmitInput[],
@@ -119,6 +147,15 @@ export async function submitTasks(
     const checked = checkTaskWithOff(input, off)
     if ("refused" in checked) {
       results[i] = checked
+      continue
+    }
+    const continuation = await checkContinuation(
+      owner.userId,
+      checked.model,
+      checked.resolved.references
+    )
+    if (!continuation.ok) {
+      results[i] = { refused: continuation.reason }
       continue
     }
     pending.push({ index: i, input, checked, id: crypto.randomUUID() })
@@ -217,10 +254,17 @@ async function runClaimedTask(task: TaskRow, now: Date): Promise<void> {
     await end(task, "The model left the catalog.", now)
     return
   }
-  const input = {
+  const references = task.references as Reference[]
+  const continuation = await checkContinuation(task.userId, model, references)
+  if (!continuation.ok) {
+    await end(task, continuation.reason, new Date())
+    return
+  }
+  const input: ResolvedInput = {
     prompt: task.prompt,
     params: task.params as Partial<Params>,
-    references: task.references as Reference[],
+    references,
+    ...(continuation.session && { continuation: continuation.session }),
   }
   const sent = await Promise.all(
     Array.from({ length: task.runs }, () => submitRun(model, input, task.id))
@@ -373,7 +417,7 @@ async function end(task: TaskRow, failure: string, now: Date): Promise<TaskRow> 
   return ended ?? (await taskOf(task.id)) ?? task
 }
 
-export async function advanceDue(now = new Date()) {
+export async function advanceDue() {
   const due = await db
     .select()
     .from(generationTask)

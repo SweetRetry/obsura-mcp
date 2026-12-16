@@ -108,4 +108,11 @@ describe("price", () => {
     const rate = (name: string) => priceOf(named(name), { resolution: "720p" })?.amount
     expect([rate("Seedance 2.0 Fast"), rate("Seedance 2.0 Mini")]).toEqual([37, 23])
   })
+
+  it("bills Lyria 4 per run at $0.10 for both MP3 and WAV", () => {
+    const lyria = named("Lyria 4")
+    expect(quoteOf(lyria, { format: "mp3" }, 1).usd).toBeCloseTo(0.1)
+    expect(quoteOf(lyria, { format: "wav" }, 2).usd).toBeCloseTo(0.2)
+    expect(costOf(lyria, { format: "wav" }, { runs: 1, outputs: 1 })).toBeCloseTo(0.1)
+  })
 })

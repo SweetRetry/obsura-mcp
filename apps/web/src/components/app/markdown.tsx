@@ -16,6 +16,11 @@ const COMPONENTS: Components = {
   h2: ({ children }) => <h2 className="mt-4 text-base font-semibold">{children}</h2>,
   h3: ({ children }) => <h3 className="mt-2 text-sm font-medium text-foreground">{children}</h3>,
   p: ({ children }) => <p className="text-sm leading-relaxed text-muted-foreground">{children}</p>,
+  blockquote: ({ children }) => (
+    <blockquote className="flex flex-col gap-2 border-l-2 border-border pl-3 text-sm text-muted-foreground">
+      {children}
+    </blockquote>
+  ),
   ul: ({ children }) => (
     <ul className="flex list-disc flex-col gap-2 pl-5 text-sm text-muted-foreground">{children}</ul>
   ),

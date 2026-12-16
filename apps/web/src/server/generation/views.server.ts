@@ -18,6 +18,7 @@ export function taskView(task: TaskRow) {
     height?: number
     durationMs?: number
     layer?: Layer
+    text?: string
   }[] = []
   for (const run of task.runStates) {
     if ("pending" in run) pendingRuns += 1
@@ -31,6 +32,7 @@ export function taskView(task: TaskRow) {
           height: file.height,
           durationMs: file.durationMs,
           layer: file.layer,
+          ...(file.text && { text: file.text }),
         })
       }
     }

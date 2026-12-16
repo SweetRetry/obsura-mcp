@@ -539,6 +539,7 @@ const CAPABILITIES: Record<string, string> = {
   "video-to-image": "Video ref",
   "video-edit": "Video edit",
   "video-extend": "Extend",
+  "multi-turn": "Multi-turn",
   "web-search": "Web search",
 }
 

@@ -70,6 +70,27 @@ export const generationTask = sqliteTable(
   ]
 )
 
+export const autoApproveLimit = sqliteTable("auto_approve_limit", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  usd: real("usd").notNull(),
+})
+
+export const spendGrant = sqliteTable(
+  "spend_grant",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    clientId: text("client_id").notNull(),
+    limitUsd: real("limit_usd").notNull(),
+    createdAt: at("created_at").default(now).notNull(),
+    expiresAt: at("expires_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.clientId] })]
+)
+
 export const switchedOff = sqliteTable(
   "switched_off",
   {

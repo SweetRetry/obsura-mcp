@@ -83,4 +83,25 @@ describe("model cards", () => {
     expect(cards[1]).not.toContain("# Seedance 2.5 prompt guide")
     expect(cards[1]).toContain("Prompt guide: the same as Seedance 2.5 above.")
   })
+
+  test("advertises Lyria 4 format, audio-only references, continue role and guide", () => {
+    const lyria = modelOf("lyria-4")!
+    expect(specOf(lyria)).toEqual({
+      id: "lyria-4",
+      name: "Lyria 4",
+      modality: "audio",
+      capabilities: ["text-to-audio", "reference-to-audio", "multi-turn"],
+      runUsd: 0.1,
+      prompt: "required",
+      params: {
+        type: "object",
+        properties: { format: { enum: ["mp3", "wav"], default: "mp3" } },
+        additionalProperties: false,
+      },
+      references: { max: 2, roles: ["reference", "continue"], media: ["audio"] },
+      maxRuns: 4,
+      price: "0.1 USD per run",
+    })
+    expect(cardsOf([lyria])[0]).toContain("# Lyria 4 prompt guide")
+  })
 })

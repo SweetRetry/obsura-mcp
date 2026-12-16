@@ -2,6 +2,7 @@ import { type MediaModel, models, type Quote } from "@workspace/model-providers"
 import {
   type CallToolResult,
   type ClientCapabilities,
+  type ElicitRequestFormParams,
   inputRequired,
   inputResponse,
   McpServer,
@@ -17,15 +18,17 @@ import { isOpen } from "@/lib/task-states"
 
 import {
   advance,
+  checkContinuation,
   checkTaskWithOff,
   enqueueTasks,
   mediaModelOf,
   submitTasks,
-  taskOf,
   tasksByClientKeysQuery,
   tasksOf,
   type TaskRow,
 } from "./generation/tasks.server"
+import { type Approval, approvalOf, GRANT_USD } from "./generation/approval"
+import { grantSpend, spendingOf } from "./generation/approval.server"
 import { isOn, offOf, switchedOffQuery, toOff } from "./generation/switches.server"
 import { costReport, listTasks, taskView, type TaskView } from "./generation/views.server"
 import { cardsOf, indexEntryOf, toJson } from "./model-cards"
@@ -179,12 +182,42 @@ function confirmation(batch: Checked[]) {
   ].join("\n")
 }
 
+const GRANT_CHOICE = "hour"
+
+const confirmSchema = (grantable: boolean): ElicitRequestFormParams["requestedSchema"] => ({
+  type: "object",
+  properties: grantable
+    ? {
+        approve: {
+          type: "string",
+          title: "Approve",
+          oneOf: [
+            { const: "once", title: "This batch only" },
+            {
+              const: GRANT_CHOICE,
+              title: `This batch and anything this client sends in the next hour, up to $${GRANT_USD} in total`,
+            },
+          ],
+          default: "once",
+        },
+      }
+    : {},
+})
+
+function unconfirmable(approval: Extract<Approval, { approved: false }>, autoApproveUsd: number) {
+  const why =
+    approval.totalUsd === null
+      ? "This batch has no fixed price, so the user must confirm it"
+      : `This batch is quoted at $${+approval.totalUsd.toFixed(4)}, above the user's $${autoApproveUsd} auto-approve limit`
+  return `Nothing was recorded. ${why}, and this client can't ask the user to confirm. The user can raise the limit on Obsura's Connect page.`
+}
+
 const INSTRUCTIONS =
-  "Obsura generates images, video and audio, and logs every task with its cost.\n1. list_models is a compact index of the models that are on: capabilities and runUsd, the list price of one run at default params.\n2. Before running a model for the first time, call get_model for its card: the params schema, reference rules, price and prompt guide. Follow the guide over what you remember about the model. Several models can be read in one call.\n3. run sends every task the user asked for in one call, up to 6. The user may be asked to confirm the quote. Each run is billed, so keep runs at 1 unless asked for variations.\n4. get_tasks collects tasks still running, which video usually is. Output URLs are public: download an image to look at it before refining the prompt.\nAn operation such as editing a video or splitting an image into layers is its own model (a mode): find it in list_models by capability, not as a tool.\nlist_tasks searches earlier tasks; cost_report audits spend at list price."
+  "Obsura generates images, video and audio, and logs every task with its cost.\n1. list_models is a compact index of the models that are on: capabilities and runUsd, the list price of one run at default params.\n2. Before running a model for the first time, call get_model for its card: the params schema, reference rules, price and prompt guide. Follow the guide over what you remember about the model. Several models can be read in one call.\n3. run sends every task the user asked for in one call, up to 6. A batch above the user's auto-approve limit, or without a fixed price, asks the user to confirm its quote. Each run is billed, so keep runs at 1 unless asked for variations.\n4. get_tasks collects tasks still running, which video usually is. Output URLs are public: download an image to look at it before refining the prompt.\nAn operation such as editing a video or splitting an image into layers is its own model (a mode): find it in list_models by capability, not as a tool.\nlist_tasks searches earlier tasks; cost_report audits spend at list price."
 
 const reference = z.object({
   url: z.url().describe("A public URL the provider can fetch."),
-  role: z.enum(["reference", "first-frame", "last-frame", "mask"]).default("reference"),
+  role: z.enum(["reference", "first-frame", "last-frame", "mask", "continue"]).default("reference"),
   mime: z.string().describe("e.g. image/png, video/mp4, audio/mpeg"),
 })
 
@@ -363,6 +396,13 @@ export function mcpServer(caller: Caller) {
     }
   )
 
+  async function approvalFor(batch: Checked[]) {
+    const { autoApproveUsd, grants } = await spendingOf(caller.userId)
+    const grant = grants.find((item) => item.clientId === caller.clientId) ?? null
+    const quotes = batch.map(({ quote }) => quote.usd)
+    return { ...approvalOf(quotes, autoApproveUsd, grant, new Date()), autoApproveUsd }
+  }
+
   server.registerTool("run", TOOLS.run, async (input, ctx) => {
     const requests = input.tasks.map((task) => ({
       model: task.model,
@@ -401,14 +441,33 @@ export function mcpServer(caller: Caller) {
     )
     if (problems.length) return refused(`Nothing was recorded. ${problems.join(" ")}`)
 
-    if (fresh.length && canConfirm(server.server.getClientCapabilities())) {
+    const continuations = await Promise.all(
+      checked.map((result) =>
+        "refused" in result
+          ? { ok: true as const }
+          : checkContinuation(caller.userId, result.model, result.resolved.references)
+      )
+    )
+    const continuationProblems = continuations.flatMap((result, i) =>
+      result.ok ? [] : [`Task ${fresh[i]!.n}: ${result.reason}`]
+    )
+    if (continuationProblems.length)
+      return refused(`Nothing was recorded. ${continuationProblems.join(" ")}`)
+
+    const approval = fresh.length
+      ? await approvalFor(checked as Checked[])
+      : { approved: true as const }
+    if (!approval.approved) {
+      if (!canConfirm(server.server.getClientCapabilities()))
+        return refused(unconfirmable(approval, approval.autoApproveUsd))
+      const grantTo = approval.grantable ? caller.clientId : null
       const answer = inputResponse(ctx.mcpReq.inputResponses, "confirm")
       if (answer.kind !== "elicit")
         return inputRequired({
           inputRequests: {
             confirm: inputRequired.elicit({
               message: confirmation(checked as Checked[]),
-              requestedSchema: { type: "object", properties: {} },
+              requestedSchema: confirmSchema(grantTo !== null),
             }),
           },
         })
@@ -418,6 +477,8 @@ export function mcpServer(caller: Caller) {
         return refused(
           `The confirmation was not answered (${answer.action}): the client closed it without showing a choice. Ask the user before retrying.`
         )
+      if (grantTo && answer.content?.approve === GRANT_CHOICE)
+        await grantSpend(caller.userId, grantTo)
     }
 
     const submitted = await submitTasks(caller, requests, { off, existing })

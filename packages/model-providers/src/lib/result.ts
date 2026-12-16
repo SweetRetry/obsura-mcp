@@ -23,6 +23,8 @@ export type Output = {
   height?: number
   durationMs?: number
   layer?: Layer
+  text?: string
+  session?: string
 }
 
 export type Usage = { tokens?: number; seconds?: number }

@@ -24,7 +24,7 @@ export type VideoCapability =
   | "video-extend"
   | "web-search"
 
-export type AudioCapability = "text-to-audio" | "reference-to-audio"
+export type AudioCapability = "text-to-audio" | "reference-to-audio" | "multi-turn"
 
 export type Capability = ImageCapability | VideoCapability | AudioCapability
 
@@ -38,6 +38,7 @@ export type ApiId =
   | "ark-images"
   | "ark-video"
   | "openai-images"
+  | "gemini-audio"
   | "gemini-image"
   | "midjourney"
   | "minimax-video"
@@ -61,6 +62,7 @@ export type MediaModel = Entry &
     params: ParamSpec
     price: Pricing | null
     maxReferences?: number
+    referenceMedia?: readonly MediaModality[]
     outputsPerRun?: number
     guide?: string
     framesAlone?: true

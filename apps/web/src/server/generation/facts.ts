@@ -5,6 +5,8 @@ const u32 = (b: Uint8Array, at: number) =>
   ((b[at]! << 24) >>> 0) + (b[at + 1]! << 16) + u16(b, at + 2)
 const le16 = (b: Uint8Array, at: number) => b[at]! | (b[at + 1]! << 8)
 const le24 = (b: Uint8Array, at: number) => le16(b, at) | (b[at + 2]! << 16)
+const le32 = (b: Uint8Array, at: number) =>
+  (b[at]! | (b[at + 1]! << 8) | (b[at + 2]! << 16) | (b[at + 3]! << 24)) >>> 0
 const ascii = (b: Uint8Array, at: number, length: number) =>
   String.fromCharCode(...b.subarray(at, at + length))
 
@@ -73,15 +75,50 @@ function svg(b: Uint8Array): Facts | null {
   return { width: size("width"), height: size("height") }
 }
 
+function wav(b: Uint8Array): Facts | null {
+  if (b.length < 12 || ascii(b, 0, 4) !== "RIFF" || ascii(b, 8, 4) !== "WAVE") return null
+  let byteRate = 0
+  let dataBytes = 0
+  let at = 12
+  while (at + 8 <= b.length) {
+    const chunk = ascii(b, at, 4)
+    const size = le32(b, at + 4)
+    if (chunk === "fmt " && size >= 16 && at + 20 <= b.length) byteRate = le32(b, at + 16)
+    if (chunk === "data") {
+      dataBytes = size
+      break
+    }
+    const step = size + (size & 1)
+    if (at + 8 + step > b.length) break
+    at += 8 + step
+  }
+  if (byteRate && dataBytes && dataBytes !== 0xffffffff)
+    return { durationMs: Math.round((dataBytes / byteRate) * 1000) }
+  return {}
+}
+
+function mp3(b: Uint8Array): boolean {
+  if (b.length >= 3 && ascii(b, 0, 3) === "ID3") return true
+  return (
+    b.length >= 2 &&
+    b[0] === 0xff &&
+    (b[1]! & 0xe0) === 0xe0 &&
+    (b[1]! & 0x18) !== 0x08 &&
+    (b[1]! & 0x06) !== 0
+  )
+}
+
 export function factsOf(bytes: Uint8Array): Facts {
-  return png(bytes) ?? jpeg(bytes) ?? webp(bytes) ?? mp4(bytes) ?? svg(bytes) ?? {}
+  return png(bytes) ?? jpeg(bytes) ?? webp(bytes) ?? wav(bytes) ?? mp4(bytes) ?? svg(bytes) ?? {}
 }
 
 export function mimeOf(bytes: Uint8Array, fallback: string) {
   if (png(bytes)) return "image/png"
   if (bytes[0] === 0xff && bytes[1] === 0xd8) return "image/jpeg"
   if (ascii(bytes, 8, 4) === "WEBP") return "image/webp"
+  if (ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 4) === "WAVE") return "audio/wav"
   if (ascii(bytes, 4, 4) === "ftyp") return "video/mp4"
   if (svg(bytes)) return "image/svg+xml"
+  if (mp3(bytes)) return "audio/mpeg"
   return fallback
 }

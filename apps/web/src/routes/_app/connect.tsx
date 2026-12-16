@@ -12,7 +12,21 @@ import {
   AlertDialogTrigger,
 } from "@workspace/ui/components/alert-dialog"
 import { Button } from "@workspace/ui/components/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card"
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@workspace/ui/components/card"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui/components/select"
 import {
   Table,
   TableBody,
@@ -30,7 +44,13 @@ import { CopyButton } from "@/components/app/copy-button"
 import { PageHeader } from "@/components/app/page-header"
 import { PageShell } from "@/components/app/page-shell"
 import { ago, spend } from "@/lib/format"
-import { connection, revokeClient } from "@/server/connect.functions"
+import {
+  connection,
+  endClientGrant,
+  revokeClient,
+  setAutoApproveLimit,
+} from "@/server/connect.functions"
+import { AUTO_APPROVE_CHOICES } from "@/server/generation/approval"
 
 function guideTitle(guide: string, fallback: string) {
   const heading = /^#\s+(.+)$/m.exec(guide)?.[1]?.trim()
@@ -56,7 +76,7 @@ export const Route = createFileRoute("/_app/connect")({
 })
 
 function Connect() {
-  const { mcpUrl, tools, clients } = Route.useLoaderData()
+  const { mcpUrl, tools, clients, autoApproveUsd } = Route.useLoaderData()
   const cliCommand = `claude mcp add --transport http --scope user obsura ${mcpUrl}`
   const jsonConfig = JSON.stringify(
     { mcpServers: { obsura: { type: "http", url: mcpUrl } } },
@@ -93,6 +113,8 @@ function Connect() {
             </Tabs>
           </CardContent>
         </Card>
+
+        <AutoApproveCard usd={autoApproveUsd} />
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2">
@@ -140,6 +162,12 @@ function Connect() {
                             {client.disabled ? "Revoked" : "Active"}
                           </span>
                         </span>
+                        {client.grant && (
+                          <span className="block text-xs text-muted-foreground tabular-nums">
+                            Auto-approve {spend(client.grant.leftUsd)} left, ends{" "}
+                            {ago(client.grant.expiresAt)}
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell className="hidden text-xs sm:table-cell">
                         <span className="text-muted-foreground">
@@ -157,10 +185,13 @@ function Connect() {
                       <TableCell className="text-right font-mono text-xs tabular-nums">
                         {spend(client.costUsd)}
                       </TableCell>
-                      <TableCell className="pr-5 text-right">
-                        {!client.disabled && (
-                          <RevokeButton clientId={client.clientId} name={client.name} />
-                        )}
+                      <TableCell className="pr-5">
+                        <div className="flex justify-end gap-2">
+                          {client.grant && <EndGrantButton clientId={client.clientId} />}
+                          {!client.disabled && (
+                            <RevokeButton clientId={client.clientId} name={client.name} />
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -252,6 +283,72 @@ function CodeSnippet({
       </pre>
       <CopyButton text={text} label={label} />
     </div>
+  )
+}
+
+const choiceLabel = (usd: number) => (usd === 0 ? "Always ask" : `Up to ${spend(usd)}`)
+
+function AutoApproveCard({ usd }: { usd: number }) {
+  const router = useRouter()
+  const [pending, setPending] = useState(false)
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-sm font-medium">Auto-approve</CardTitle>
+        <CardDescription>
+          A batch quoted at or under this runs without asking. Larger batches, and ones without a
+          fixed price, ask you to confirm in the client, where you can also approve one client for
+          an hour. A client that can&apos;t ask is refused.
+        </CardDescription>
+        <CardAction>
+          <Select
+            value={String(usd)}
+            disabled={pending}
+            onValueChange={async (value) => {
+              setPending(true)
+              await setAutoApproveLimit({
+                data: { usd: Number(value) as (typeof AUTO_APPROVE_CHOICES)[number] },
+              })
+              await router.invalidate({ filter: (match) => match.routeId === Route.id })
+              setPending(false)
+              toast.success("Auto-approve limit saved")
+            }}
+          >
+            <SelectTrigger aria-label="Auto-approve limit" className="w-36">
+              <SelectValue>{(value: string) => choiceLabel(Number(value))}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {AUTO_APPROVE_CHOICES.map((choice) => (
+                <SelectItem key={choice} value={String(choice)}>
+                  {choiceLabel(choice)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </CardAction>
+      </CardHeader>
+    </Card>
+  )
+}
+
+function EndGrantButton({ clientId }: { clientId: string }) {
+  const router = useRouter()
+  const [pending, setPending] = useState(false)
+  return (
+    <Button
+      variant="outline"
+      size="xs"
+      disabled={pending}
+      onClick={async () => {
+        setPending(true)
+        await endClientGrant({ data: { clientId } })
+        await router.invalidate({ filter: (match) => match.routeId === Route.id })
+        setPending(false)
+        toast.success("Auto-approve ended for this client")
+      }}
+    >
+      End auto-approve
+    </Button>
   )
 }
 

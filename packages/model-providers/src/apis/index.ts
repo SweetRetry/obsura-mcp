@@ -2,6 +2,7 @@ import type { ApiId, MediaModel } from "../lib/model"
 import type { Adapter } from "./api"
 import { arkAudio } from "./ark-audio"
 import { arkImages } from "./ark-images"
+import { geminiAudio } from "./gemini-audio"
 import { geminiImage } from "./gemini-image"
 import { midjourney } from "./midjourney"
 import { openaiImages } from "./openai-images"
@@ -14,6 +15,7 @@ const ADAPTERS: Record<ApiId, Adapter> = {
   "ark-images": arkImages,
   "ark-video": arkVideo,
   "openai-images": openaiImages,
+  "gemini-audio": geminiAudio,
   "gemini-image": geminiImage,
   midjourney,
   "minimax-video": minimaxVideo,

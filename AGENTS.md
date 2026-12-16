@@ -15,6 +15,7 @@ Route content by kind: repo tooling and rule checks → `scripts/`.
 
 ## Architecture
 
+- **Expose every meaningful model capability.** When integrating a provider model, extend Obsura's catalog, input/output model, transport, storage and UI to match the model's real capabilities instead of dropping modes, controls, outputs or multi-turn workflows to fit the existing shape. Keep pure transport plumbing and knobs meaningless to callers internal (such as polling flags, storage toggles or raw provider handles). Deliver media as streamed R2 files and public URLs rather than inline base64 payloads.
 - `apps/*` own entry points, composition and app-specific business code. `packages/*` hold only capabilities that several apps or processes already share, never what might be reused someday. Cross package boundaries only through public `exports`.
 - `packages/ui` owns each atomic control's **own appearance**: height, padding, radius, color and type come from its variants (`variant` / `size`), while call sites pass only layout classes (margin, width, flex or grid placement) and props. Container and typography slots (`Card*`, `Dialog*`, `Table*`, `Field*`) allow `spacing`, concentric `rounded` or `typography` per the `contracts` in `vite.config.ts`.
 - A new look goes where its reuse is: a `cva` variant in `packages/ui/src/components/*` when shared across views, otherwise an app component.

@@ -7,7 +7,7 @@ import { type Facts, factsOf, mimeOf } from "./facts"
 import { boundedBytes, type Sink } from "./json-stream"
 import type { Sent } from "./provider.server"
 
-type Stored = StoredFile & { layer?: Layer }
+type Stored = StoredFile & { layer?: Layer; text?: string; session?: string }
 
 export type Run =
   | { pending: string; undelivered?: string }
@@ -37,6 +37,7 @@ const EXT: Record<string, string> = {
   "image/webp": "webp",
   "video/mp4": "mp4",
   "audio/mpeg": "mp3",
+  "audio/wav": "wav",
 }
 
 const workerHome = () => `${env.BETTER_AUTH_URL}/f`
@@ -206,6 +207,8 @@ async function store(taskId: string, output: Output): Promise<Stored> {
     height: file.height ?? output.height,
     durationMs: file.durationMs ?? output.durationMs,
     ...(output.layer && { layer: output.layer }),
+    ...(output.text && { text: output.text }),
+    ...(output.session && { session: output.session }),
   }
 }
 

@@ -85,6 +85,37 @@ describe("reading a provider answer as a stream", () => {
     expect(saved).toEqual([small])
   })
 
+  test("streams Gemini interaction audio steps without touching text or thought signatures", async () => {
+    const { saved, open } = recorder()
+    const body = JSON.stringify({
+      id: "v1_1",
+      status: "completed",
+      steps: [
+        { type: "model_output", content: [{ type: "text", text: "# Plan" }] },
+        { type: "thought", signature: "not-decoded" },
+        {
+          type: "model_output",
+          content: [{ type: "audio", mime_type: "audio/mpeg", data: base64Of(image) }],
+        },
+      ],
+    })
+    expect(await readJson(streamOf(body, 19), [["steps", "content", "data"]], open)).toEqual({
+      value: {
+        id: "v1_1",
+        status: "completed",
+        steps: [
+          { type: "model_output", content: [{ type: "text", text: "# Plan" }] },
+          { type: "thought", signature: "not-decoded" },
+          {
+            type: "model_output",
+            content: [{ type: "audio", mime_type: "audio/mpeg", data: { id: "f1" } }],
+          },
+        ],
+      },
+    })
+    expect(saved).toEqual([image])
+  })
+
   test("refuses an answer cut off mid-image, and reports one that is not JSON", async () => {
     const { open } = recorder()
     await expect(

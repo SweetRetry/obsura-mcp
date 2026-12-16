@@ -16,6 +16,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react"
 import { ModelLabel } from "@/components/app/model-label"
 import { CopyButton } from "@/components/app/copy-button"
 import { LocalTime } from "@/components/app/local-time"
+import { Markdown } from "@/components/app/markdown"
 import { MediaPreview } from "@/components/app/media-preview"
 import { useTaskList } from "@/components/app/task-list-context"
 import { TaskState } from "@/components/app/task-state"
@@ -123,6 +124,9 @@ function TaskOutputs() {
   const open = isOpen(task.state)
   const waiting = !open ? 0 : task.pendingRuns || (task.outputs.length ? 0 : task.runs)
   const tiles = task.outputs.length + waiting
+  const notes = task.outputs.flatMap((output, index) =>
+    output.text ? [{ index, text: output.text }] : []
+  )
   const gallery = task.outputs
     .filter((output) => !output.mime.startsWith("video/") && !output.mime.startsWith("audio/"))
     .map((output) => ({ url: output.url, mime: output.mime, alt: task.prompt }))
@@ -152,7 +156,13 @@ function TaskOutputs() {
           </div>
         )
       ) : (
-        <div className={`grid gap-5 lg:min-h-0 lg:flex-1 lg:auto-rows-fr ${columnsOf(tiles)}`}>
+        <div
+          className={`grid gap-5 ${
+            notes.length > 0 && task.modality === "audio"
+              ? "shrink-0"
+              : "lg:min-h-0 lg:flex-1 lg:auto-rows-fr"
+          } ${columnsOf(tiles)}`}
+        >
           {Array.from({ length: tiles }, (_, index) => task.outputs[index]).map((output, index) => {
             const downloadLabel = tiles > 1 ? `Download output ${index + 1}` : "Download"
             const ratio =
@@ -221,6 +231,28 @@ function TaskOutputs() {
               </FitFrame>
             )
           })}
+        </div>
+      )}
+
+      {notes.length > 0 && (
+        <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+          {notes.map((note) => (
+            <section
+              key={note.index}
+              className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card p-5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xs font-medium text-muted-foreground">
+                  {notes.length > 1 ? `Output ${note.index + 1} notes` : "Output notes"}
+                </h2>
+                <CopyButton
+                  text={note.text}
+                  label={notes.length > 1 ? `Copy output ${note.index + 1} notes` : "Copy notes"}
+                />
+              </div>
+              <Markdown text={note.text} />
+            </section>
+          ))}
         </div>
       )}
 
@@ -341,6 +373,7 @@ const ROLES: Record<string, string> = {
   "first-frame": "First frame",
   "last-frame": "Last frame",
   mask: "Mask",
+  continue: "Continue",
 }
 
 function ReferenceMedia({ url, mime }: { url: string; mime: string }) {

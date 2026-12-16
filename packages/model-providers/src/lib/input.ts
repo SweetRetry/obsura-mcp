@@ -8,16 +8,17 @@ import {
 } from "./model"
 import { defaultsOf, type ParamKey, type Params } from "./params"
 
-export type ReferenceRole = "reference" | "first-frame" | "last-frame" | "mask"
+export type ReferenceRole = "reference" | "first-frame" | "last-frame" | "mask" | "continue"
 
 export type Reference = { role: ReferenceRole; url: string; mime: string }
 
 const MEDIA = new Set<string>(["image", "video", "audio"] satisfies MediaModality[])
 
-const FRAME_ROLES = {
+const ROLE_CAPABILITIES = {
   mask: "mask-edit",
   "first-frame": "first-frame",
   "last-frame": "first-last-frame",
+  continue: "multi-turn",
 } as const satisfies Record<Exclude<ReferenceRole, "reference">, Capability>
 
 const GUIDE_CAPABILITIES: Capability[] = [
@@ -34,11 +35,11 @@ const GUIDE_CAPABILITIES: Capability[] = [
 ]
 
 export function rolesOf(model: MediaModel): ReferenceRole[] {
-  const frames = (Object.keys(FRAME_ROLES) as (keyof typeof FRAME_ROLES)[]).filter((role) =>
-    hasCapability(model, FRAME_ROLES[role])
+  const special = (Object.keys(ROLE_CAPABILITIES) as (keyof typeof ROLE_CAPABILITIES)[]).filter(
+    (role) => hasCapability(model, ROLE_CAPABILITIES[role])
   )
   const guided = GUIDE_CAPABILITIES.some((capability) => hasCapability(model, capability))
-  return guided ? ["reference", ...frames] : frames
+  return guided ? ["reference", ...special] : special
 }
 
 export const mediaOf = (reference: Reference) => reference.mime.split("/")[0] as MediaModality
@@ -53,6 +54,7 @@ export type ResolvedInput = {
   prompt: string
   references: readonly Reference[]
   params: Partial<Params>
+  continuation?: string
 }
 
 export type Issue = { path: string; message: string }
@@ -60,7 +62,7 @@ export type Issue = { path: string; message: string }
 export type Checked<T> = { ok: true; value: T } | { ok: false; issues: Issue[] }
 
 function capabilitiesFor(model: MediaModel, reference: Reference, guides: number): Capability[] {
-  if (reference.role !== "reference") return [FRAME_ROLES[reference.role]]
+  if (reference.role !== "reference") return [ROLE_CAPABILITIES[reference.role]]
   if (model.modality === "audio") return ["reference-to-audio"]
   if (model.modality === "video") {
     return mediaOf(reference) === "video"
@@ -76,6 +78,14 @@ function capabilitiesFor(model: MediaModel, reference: Reference, guides: number
 function referenceIssue(model: MediaModel, reference: Reference, guides: number): string | null {
   if (!MEDIA.has(reference.mime.split("/")[0] ?? ""))
     return `${reference.mime} is not image, video or audio`
+  if (reference.role === "continue" && mediaOf(reference) !== model.modality)
+    return `${model.name} can only continue ${model.modality} outputs`
+  if (
+    reference.role === "reference" &&
+    model.referenceMedia &&
+    !model.referenceMedia.includes(mediaOf(reference))
+  )
+    return `${model.name} only takes ${model.referenceMedia.join(" or ")} references`
   if (model.modality === "image" && mediaOf(reference) === "audio")
     return `${model.name} takes no audio references`
   const needs = capabilitiesFor(model, reference, guides)
@@ -132,6 +142,9 @@ export function resolveInput(model: MediaModel, input: GenerationInput): Checked
     if (message) issues.push({ path: `references.${index}`, message })
   })
   const has = (role: Reference["role"]) => references.some((reference) => reference.role === role)
+  if (references.filter((reference) => reference.role === "continue").length > 1) {
+    issues.push({ path: "references", message: "takes at most one continue reference" })
+  }
   if (has("last-frame") && !has("first-frame")) {
     issues.push({ path: "references", message: "a last frame needs a first frame" })
   }

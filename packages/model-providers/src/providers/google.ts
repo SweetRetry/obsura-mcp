@@ -1,6 +1,7 @@
+import lyria4Guide from "../guides/lyria-4.md?raw"
 import nanoBanana3Guide from "../guides/nano-banana-3.md?raw"
 import type { MediaModel } from "../lib/model"
-import type { Choice, Quality, Resolution, Shape } from "../lib/params"
+import type { AudioFormat, Choice, Quality, Resolution, Shape } from "../lib/params"
 import type { Pricing, Rate } from "../lib/price"
 import type { Provider } from "../lib/provider"
 
@@ -138,5 +139,19 @@ export const googleModels: MediaModel[] = [
     params: { resolution: resolution("2K", "4K", "8K") },
     maxReferences: 1,
     price: perImage("2K", "4K", "8K"),
+  },
+  {
+    id: "lyria-4",
+    provider: "google",
+    maker: "google",
+    name: "Lyria 4",
+    modality: "audio",
+    api: "gemini-audio",
+    capabilities: ["text-to-audio", "reference-to-audio", "multi-turn"],
+    params: { format: { options: ["mp3", "wav"] as readonly AudioFormat[], default: "mp3" } },
+    maxReferences: 2,
+    referenceMedia: ["audio"],
+    guide: lyria4Guide,
+    price: { per: "call", rates: usd(0.1) },
   },
 ]
