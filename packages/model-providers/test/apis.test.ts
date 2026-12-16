@@ -205,6 +205,9 @@ describe("one product input, each provider's spelling", () => {
       path: "/mj/submit/imagine",
       body: { kind: "json", value: { prompt: "https://r/g.png a cat --ar 16:9 --v 7" } },
     })
+    expect(callFor(model("Midjourney"), { prompt: "an anime cat --niji 8" })).toMatchObject({
+      body: { value: { prompt: "an anime cat --niji 8" } },
+    })
     expect(issuesOf(model("Midjourney"), wide)).toEqual([
       { path: "params.aspectRatio", message: "Midjourney has no aspectRatio control" },
     ])
@@ -423,6 +426,12 @@ describe("every provider's answer, one result shape", () => {
     })
     const failed = { id: "cgt-1", status: "failed", error: { message: "Sensitive content" } }
     expect(api.poll?.read(failed)).toEqual({ state: "failed", reason: "Sensitive content" })
+  })
+
+  it("runs Midjourney on V9 when the prompt names no version", () => {
+    expect(callFor(model("Midjourney"), { prompt: "a cat --ar 16:9 --video" })).toMatchObject({
+      body: { value: { prompt: "a cat --ar 16:9 --video --v 9" } },
+    })
   })
 
   it("follows a Midjourney task, its progress and its split images", () => {
