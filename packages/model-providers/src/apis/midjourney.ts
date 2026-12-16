@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { apiModelOf } from "../lib/model"
 import type { Outcome } from "../lib/result"
 import { type Adapter, json, unreadable } from "./api"
 
@@ -18,24 +19,18 @@ const task = z.object({
   failReason: z.string().nullish(),
 })
 
-const defaultVersion = "--v 9"
-const namesVersion = /(?:^|\s)--(?:v|version|niji)\b/
-
-const pinVersion = (prompt: string) =>
-  namesVersion.test(prompt) ? prompt : `${prompt} ${defaultVersion}`
-
 const percent = (progress?: string) => {
   const value = Number.parseFloat(progress ?? "")
   return Number.isFinite(value) ? value : undefined
 }
 
 export const midjourney: Adapter = {
-  submit(_model, { prompt, references }) {
+  submit(model, { prompt, references }) {
     const urls = references.map((reference) => reference.url)
     return {
       method: "POST",
       path: "/mj/submit/imagine",
-      body: json({ prompt: [...urls, pinVersion(prompt)].join(" ") }),
+      body: json({ prompt: [...urls, prompt, apiModelOf(model)].join(" ") }),
     }
   },
   read(body) {

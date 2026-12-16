@@ -72,8 +72,8 @@ describe("input", () => {
     expect(issuesOf(model("Seedance 2.0"), { prompt: "a cat", references: [first, clip] })).toEqual(
       []
     )
-    expect(issuesOf(model("Midjourney"), { prompt: "a cat", references: [clip] })).toEqual([
-      { path: "references.0", message: "Midjourney does not support video-to-image" },
+    expect(issuesOf(model("Midjourney V9"), { prompt: "a cat", references: [clip] })).toEqual([
+      { path: "references.0", message: "Midjourney V9 does not support video-to-image" },
     ])
     const guides = ["a", "b"].map((name) => ({
       role: "reference" as const,
@@ -197,19 +197,30 @@ describe("one product input, each provider's spelling", () => {
     expect(maxRunsOf(upscale)).toBe(1)
   })
 
-  it("passes Midjourney the user's own flags and refuses product controls", () => {
+  it("sends Midjourney the user's own flags and the model's version", () => {
     const guide = { role: "reference", url: "https://r/g.png", mime: "image/png" } as const
-    const prompt = "a cat --ar 16:9 --v 8.2"
-    expect(callFor(model("Midjourney"), { prompt, references: [guide] })).toEqual({
+    expect(
+      callFor(model("Midjourney V9"), { prompt: "a cat --ar 16:9", references: [guide] })
+    ).toEqual({
       method: "POST",
       path: "/mj/submit/imagine",
-      body: { kind: "json", value: { prompt: "https://r/g.png a cat --ar 16:9 --v 8.2" } },
+      body: { kind: "json", value: { prompt: "https://r/g.png a cat --ar 16:9 --v 9" } },
     })
-    expect(callFor(model("Midjourney"), { prompt: "an anime cat --niji 8" })).toMatchObject({
-      body: { value: { prompt: "an anime cat --niji 8" } },
+    expect(callFor(model("Niji 8"), { prompt: "an anime cat --video" })).toMatchObject({
+      body: { value: { prompt: "an anime cat --video --niji 8" } },
     })
-    expect(issuesOf(model("Midjourney"), wide)).toEqual([
-      { path: "params.aspectRatio", message: "Midjourney has no aspectRatio control" },
+  })
+
+  it("refuses a Midjourney version in the prompt and product controls", () => {
+    const refusal = {
+      path: "prompt",
+      message:
+        "Niji 8 sets its own version, so drop --v, --version and --niji or pick another Midjourney model",
+    }
+    expect(issuesOf(model("Niji 8"), { prompt: "a cat --v 9" })).toEqual([refusal])
+    expect(issuesOf(model("Niji 8"), { prompt: "a cat --niji 7" })).toEqual([refusal])
+    expect(issuesOf(model("Midjourney V9"), wide)).toEqual([
+      { path: "params.aspectRatio", message: "Midjourney V9 has no aspectRatio control" },
     ])
   })
 
@@ -428,14 +439,8 @@ describe("every provider's answer, one result shape", () => {
     expect(api.poll?.read(failed)).toEqual({ state: "failed", reason: "Sensitive content" })
   })
 
-  it("runs Midjourney on V9 when the prompt names no version", () => {
-    expect(callFor(model("Midjourney"), { prompt: "a cat --ar 16:9 --video" })).toMatchObject({
-      body: { value: { prompt: "a cat --ar 16:9 --video --v 9" } },
-    })
-  })
-
   it("follows a Midjourney task, its progress and its split images", () => {
-    const api = apiOf(model("Midjourney"))
+    const api = apiOf(model("Midjourney V9"))
     expect(api.read({ code: 1, result: "17" })).toEqual({ state: "pending", taskId: "17" })
     expect(api.read({ code: 24, description: "Banned prompt" })).toEqual({
       state: "failed",

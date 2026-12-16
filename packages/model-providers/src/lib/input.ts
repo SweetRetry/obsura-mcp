@@ -133,6 +133,8 @@ function checkParam(model: Model, key: ParamKey, value: unknown): string | null 
   return typeof value === "boolean" ? null : "must be true or false"
 }
 
+const namesMidjourneyVersion = /(?:^|\s)--(?:v|version|niji)\b/
+
 export function resolveInput(model: Model, input: GenerationInput): Checked<ResolvedInput> {
   const issues: Issue[] = []
   const prompt = input.prompt.trim()
@@ -140,6 +142,11 @@ export function resolveInput(model: Model, input: GenerationInput): Checked<Reso
   if (!prompt && promptUse === "required") issues.push({ path: "prompt", message: "is empty" })
   if (prompt && promptUse === "none")
     issues.push({ path: "prompt", message: `${model.name} takes no prompt` })
+  if (model.api === "midjourney" && namesMidjourneyVersion.test(prompt))
+    issues.push({
+      path: "prompt",
+      message: `${model.name} sets its own version, so drop --v, --version and --niji or pick another Midjourney model`,
+    })
 
   const given = input.params ?? {}
   for (const key of Object.keys(given) as ParamKey[]) {

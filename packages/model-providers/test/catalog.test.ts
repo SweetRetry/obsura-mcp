@@ -72,7 +72,7 @@ describe("price", () => {
   })
 
   it("bills Midjourney per task, whatever it delivers", () => {
-    expect(costOf(named("Midjourney"), {}, { runs: 1, outputs: 4 })).toBeCloseTo(cny(0.15))
+    expect(costOf(named("Niji 8"), {}, { runs: 1, outputs: 4 })).toBeCloseTo(cny(0.15))
   })
 
   it("quotes a Seedance clip by its estimated tokens, and costs what Ark reports", () => {

@@ -3,8 +3,9 @@ import { ASPECT_RATIOS, type ParamSpec, type Quality, ratioOf } from "../lib/par
 import type { Pricing, Rate } from "../lib/price"
 import { outputTokens } from "../lib/gpt-image"
 import type { Provider } from "../lib/provider"
-import midjourneyGuide from "../guides/midjourney.md?raw"
+import midjourney9Guide from "../guides/midjourney-9.md?raw"
 import minimaxH3Guide from "../guides/minimax-h3.md?raw"
+import niji8Guide from "../guides/niji-8.md?raw"
 import sunoGuide from "../guides/suno.md?raw"
 
 export const tuzi: Provider = {
@@ -37,6 +38,21 @@ const gptImage2Price: Pricing = {
   per: "output",
   rates: { by: "quality", rates: { low: usd(0.006), medium: usd(0.053), high: usd(0.211) } },
 }
+
+const midjourneyModel = (id: string, name: string, flag: string, guide: string): Model => ({
+  id,
+  apiModel: flag,
+  provider: "tuzi",
+  maker: "midjourney",
+  name,
+  modality: "image",
+  api: "midjourney",
+  capabilities: ["text-to-image", "multi-reference"],
+  params: {},
+  outputsPerRun: 4,
+  guide,
+  price: { per: "call", rates: { amount: 0.15, currency: "CNY" } },
+})
 
 export const tuziModels: Model[] = [
   {
@@ -100,19 +116,8 @@ export const tuziModels: Model[] = [
     },
     price: gptImageOutputPrice("gpt-image-2.6"),
   },
-  {
-    id: "mj-imagine",
-    provider: "tuzi",
-    maker: "midjourney",
-    name: "Midjourney",
-    modality: "image",
-    api: "midjourney",
-    capabilities: ["text-to-image", "multi-reference"],
-    params: {},
-    outputsPerRun: 4,
-    guide: midjourneyGuide,
-    price: { per: "call", rates: { amount: 0.15, currency: "CNY" } },
-  },
+  midjourneyModel("midjourney-9", "Midjourney V9", "--v 9", midjourney9Guide),
+  midjourneyModel("niji-8", "Niji 8", "--niji 8", niji8Guide),
   {
     id: "MiniMax-H3",
     provider: "tuzi",
