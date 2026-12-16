@@ -353,7 +353,9 @@ async function advanceTask(task: TaskRow, now = new Date()): Promise<TaskRow> {
 }
 
 async function next(task: TaskRow, model: Model, runs: Run[], now: Date): Promise<TaskRow> {
-  const late = task.state === "confirming" && task.confirmUntil !== null && now > task.confirmUntil
+  const deadline =
+    task.confirmUntil ?? (task.startedAt && new Date(task.startedAt.getTime() + CONFIRM_MS))
+  const late = deadline !== null && now > deadline
   const final = runs.map((run): Run => ("lost" in run ? { failed: run.lost, billable: true } : run))
   if (final.every(resolved) || late) return settle(task, model, final, now)
   const confirming =
