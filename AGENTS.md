@@ -33,7 +33,7 @@ Route content by kind: repo tooling and rule checks → `scripts/`.
 
 ## Tech choices
 
-One option per concern. Don't add alternatives.
+One option per concern. Don't add alternatives. `TECH_CHOICES` in `vite.config.ts` turns the common alternatives into lint errors, so add a row when a concern gets its choice.
 
 - Framework: TanStack Start on Void (framework mode). Bindings come from `void/db`, `void/storage`, `void/ai`.
 - Database: D1 through Drizzle. Auth: Better Auth with `mcp()` as the OAuth server for MCP clients.
@@ -49,6 +49,7 @@ Edit, commit and push directly on `main`, without feature branches or pull reque
 
 ## Verification
 
-- After a code change, `pnpm verify` is the one full gate. It runs `format:check`, `md:check`, `lint`, `rules:check`, `typecheck`, `test`, `build` and `knip`. Day-to-day commands are in the root `package.json`.
+- After a code change, `pnpm verify` is the one full gate. Its steps and the day-to-day commands are in the root `package.json`.
+- See a change working before you push. With `pnpm dev` running, open `/dev/sign-in` to enter the console as the first `ADMIN_EMAILS` address, and call MCP tools with `pnpm mcp:call <tool> [json]` (`--tools` lists them). It takes the same OAuth path as a real client, and `run` bills the real provider. The sign-in exists only in dev builds; `bundle:check` fails if it reaches the production bundle.
 - Oxfmt shapes Markdown; markdownlint adds only structural rules (fence languages, heading levels, links), configured in `.markdownlint-cli2.jsonc`. Keep them from overlapping, or the two commands keep rewriting the same file.
-- Git hooks come from the root `lefthook.yml` and install with `pnpm install`. Pre-commit runs Oxfmt and markdownlint on staged files (and re-stages them) plus `rules:check`. Pre-push runs typecheck and test. Hooks are a subset of `pnpm verify` and don't replace CI. Skip them with `git commit --no-verify` or `LEFTHOOK=0`.
+- Git hooks come from the root `lefthook.yml` and install with `pnpm install`. They run a fast subset of `pnpm verify` and don't replace CI. Skip them with `git commit --no-verify` or `LEFTHOOK=0`.

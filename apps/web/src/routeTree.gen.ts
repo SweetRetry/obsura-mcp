@@ -19,6 +19,7 @@ import { Route as AppConnectRouteImport } from './routes/_app/connect'
 import { Route as AppCostsRouteImport } from './routes/_app/costs'
 import { Route as AppModelsRouteImport } from './routes/_app/models'
 import { Route as AppTasksRouteRouteImport } from './routes/_app/tasks/route'
+import { Route as DevSignInRouteImport } from './routes/dev/sign-in'
 import { Route as FFileRouteImport } from './routes/f/$file'
 import { Route as AppTasksTaskIdRouteImport } from './routes/_app/tasks/$taskId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -73,6 +74,11 @@ const AppTasksRouteRoute = AppTasksRouteRouteImport.update({
   path: '/tasks',
   getParentRoute: () => AppRoute,
 } as any)
+const DevSignInRoute = DevSignInRouteImport.update({
+  id: '/dev/sign-in',
+  path: '/dev/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FFileRoute = FFileRouteImport.update({
   id: '/f/$file',
   path: '/f/$file',
@@ -104,6 +110,7 @@ export interface FileRoutesByFullPath {
   '/connect': typeof AppConnectRoute
   '/costs': typeof AppCostsRoute
   '/models': typeof AppModelsRoute
+  '/dev/sign-in': typeof DevSignInRoute
   '/f/$file': typeof FFileRoute
   '/tasks/$taskId': typeof AppTasksTaskIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -118,6 +125,7 @@ export interface FileRoutesByTo {
   '/connect': typeof AppConnectRoute
   '/costs': typeof AppCostsRoute
   '/models': typeof AppModelsRoute
+  '/dev/sign-in': typeof DevSignInRoute
   '/f/$file': typeof FFileRoute
   '/': typeof AppIndexRoute
   '/tasks/$taskId': typeof AppTasksTaskIdRoute
@@ -135,6 +143,7 @@ export interface FileRoutesById {
   '/_app/connect': typeof AppConnectRoute
   '/_app/costs': typeof AppCostsRoute
   '/_app/models': typeof AppModelsRoute
+  '/dev/sign-in': typeof DevSignInRoute
   '/f/$file': typeof FFileRoute
   '/_app/': typeof AppIndexRoute
   '/_app/tasks/$taskId': typeof AppTasksTaskIdRoute
@@ -153,6 +162,7 @@ export interface FileRouteTypes {
     | '/connect'
     | '/costs'
     | '/models'
+    | '/dev/sign-in'
     | '/f/$file'
     | '/tasks/$taskId'
     | '/api/auth/$'
@@ -167,6 +177,7 @@ export interface FileRouteTypes {
     | '/connect'
     | '/costs'
     | '/models'
+    | '/dev/sign-in'
     | '/f/$file'
     | '/'
     | '/tasks/$taskId'
@@ -183,6 +194,7 @@ export interface FileRouteTypes {
     | '/_app/connect'
     | '/_app/costs'
     | '/_app/models'
+    | '/dev/sign-in'
     | '/f/$file'
     | '/_app/'
     | '/_app/tasks/$taskId'
@@ -196,6 +208,7 @@ export interface RootRouteChildren {
   McpRoute: typeof McpRoute
   SignInRoute: typeof SignInRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
+  DevSignInRoute: typeof DevSignInRoute
   FFileRoute: typeof FFileRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
@@ -272,6 +285,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTasksRouteRouteImport
       parentRoute: typeof AppRoute
     }
+    '/dev/sign-in': {
+      id: '/dev/sign-in'
+      path: '/dev/sign-in'
+      fullPath: '/dev/sign-in'
+      preLoaderRoute: typeof DevSignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/f/$file': {
       id: '/f/$file'
       path: '/f/$file'
@@ -341,6 +361,7 @@ const rootRouteChildren: RootRouteChildren = {
   McpRoute: McpRoute,
   SignInRoute: SignInRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
+  DevSignInRoute: DevSignInRoute,
   FFileRoute: FFileRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }

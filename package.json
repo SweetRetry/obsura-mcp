@@ -23,14 +23,17 @@
     "zod:check": "node scripts/rules/zod-v4/check.js",
     "stream:check": "node scripts/rules/stream-media/check.js",
     "links:check": "node scripts/rules/doc-links/check.js",
+    "bundle:check": "node scripts/rules/dev-only/check.js",
+    "mcp:call": "node scripts/mcp-call.js",
     "ui:check": "node .agents/skills/sweet-mode/scripts/ui-guardrails.js",
     "skills:check": "node scripts/agent-skills.js",
     "skills:update": "node scripts/agent-skills.js --update",
     "rules:check": "pnpm zod:check && pnpm ui:check && pnpm skills:check && pnpm stream:check && pnpm links:check",
     "knip": "knip",
-    "verify": "pnpm format:check && pnpm md:check && pnpm guides:check && pnpm lint && pnpm rules:check && pnpm typecheck && pnpm test && pnpm build && pnpm knip"
+    "verify": "pnpm format:check && pnpm md:check && pnpm guides:check && pnpm lint && pnpm rules:check && pnpm typecheck && pnpm test && pnpm build && pnpm bundle:check && pnpm knip"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
     "@shadcn/lint": "^0.2.5",
     "@workspace/typescript-config": "workspace:*",
     "knip": "^6.44.2",
