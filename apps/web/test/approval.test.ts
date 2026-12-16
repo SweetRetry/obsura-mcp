@@ -90,7 +90,13 @@ describe("approval store", () => {
     return id
   }
 
-  const submit = (userId: string, clientId: string, quoteUsd: number | null, createdAt: Date) =>
+  const submit = (
+    userId: string,
+    clientId: string,
+    quoteUsd: number | null,
+    createdAt: Date,
+    costUsd: number | null = null
+  ) =>
     db.insert(generationTask).values({
       id: crypto.randomUUID(),
       userId,
@@ -104,6 +110,7 @@ describe("approval store", () => {
       runs: 1,
       state: "queued",
       quoteUsd,
+      costUsd,
       createdAt,
     })
 
@@ -136,6 +143,18 @@ describe("approval store", () => {
         },
       ],
     })
+  })
+
+  test("counts a settled task at its cost and an open one at its quote", async () => {
+    const id = await admin()
+    const granted = new Date()
+    await grantSpend(id, "claude", granted)
+    const after = new Date(Date.now() + 1_000)
+    await submit(id, "claude", 0.0262144, after, 0.000048)
+    await submit(id, "claude", 0.0262144, after, 0)
+    await submit(id, "claude", 0.0262144, after)
+    const [grant] = (await spendingOf(id, after)).grants
+    expect(grant?.spentUsd).toBeCloseTo(0.0262624, 10)
   })
 
   test("a fresh grant has spent nothing", async () => {

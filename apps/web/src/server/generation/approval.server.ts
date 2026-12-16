@@ -12,7 +12,9 @@ const grantsQuery = (userId: string, now: Date) =>
       clientId: spendGrant.clientId,
       limitUsd: spendGrant.limitUsd,
       expiresAt: spendGrant.expiresAt,
-      spentUsd: sum(generationTask.quoteUsd).mapWith(Number),
+      spentUsd: sum(
+        sql<number>`coalesce(${generationTask.costUsd}, ${generationTask.quoteUsd})`
+      ).mapWith(Number),
     })
     .from(spendGrant)
     .leftJoin(
