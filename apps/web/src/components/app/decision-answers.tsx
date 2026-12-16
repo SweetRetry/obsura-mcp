@@ -49,7 +49,7 @@ function verdictOf(answer: Answer) {
 
 function Distribution({ rows }: { rows: Row[] }) {
   return (
-    <dl className="grid grid-cols-[minmax(0,12rem)_1fr_3.5rem] items-center gap-x-3 gap-y-2 text-xs">
+    <dl className="grid grid-cols-[fit-content(40%)_minmax(0,1fr)_3.5rem] items-center gap-x-3 gap-y-2 text-xs">
       {rows.map((row) => (
         <Fragment key={row.label}>
           <dt

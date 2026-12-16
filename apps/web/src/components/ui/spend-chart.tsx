@@ -52,7 +52,7 @@ const formatYAxis = (value: number, metric: Metric) => {
 
 const CHART_CONFIG = {
   costUsd: { label: "Spend", color: "var(--chart-1)" },
-  tasks: { label: "Generations", color: "var(--chart-2)" },
+  tasks: { label: "Tasks", color: "var(--chart-2)" },
 } satisfies ChartConfig
 
 export function SpendChart({ series, hourly }: { series: SpendBucket[]; hourly: boolean }) {

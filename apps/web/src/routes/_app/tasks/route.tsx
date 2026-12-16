@@ -66,7 +66,7 @@ export const Route = createFileRoute("/_app/tasks")({
   validateSearch: search,
   loaderDeps: ({ search: { q, model, state, page } }) => ({ q, model, state, page: page ?? 1 }),
   loader: ({ deps }) => tasksPage({ data: deps }),
-  head: () => ({ meta: [{ title: "Generations" }] }),
+  head: () => ({ meta: [{ title: "Tasks" }] }),
   component: Tasks,
 })
 
@@ -108,7 +108,7 @@ function Tasks() {
   return (
     <TaskListProvider taskIds={taskIds}>
       <PageHeader
-        crumbs={[{ label: "Generations" }]}
+        crumbs={[{ label: "Tasks" }]}
         actions={
           <>
             {openCount > 0 && (

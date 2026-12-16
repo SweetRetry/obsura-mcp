@@ -37,7 +37,7 @@ export const Route = createFileRoute("/_app/tasks/$taskId")({
     if (!detail) throw notFound()
     return detail
   },
-  head: () => ({ meta: [{ title: "Generation" }] }),
+  head: () => ({ meta: [{ title: "Task" }] }),
   component: TaskView,
 })
 

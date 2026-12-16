@@ -105,7 +105,7 @@ function ConsoleOverview() {
             }
           />
           <MetricCard
-            label="Generations"
+            label="Tasks"
             value={totalTasks.toLocaleString()}
             note={
               open > 0

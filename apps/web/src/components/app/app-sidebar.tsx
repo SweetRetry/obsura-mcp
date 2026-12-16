@@ -20,7 +20,7 @@ import { authClient } from "@/lib/auth-client"
 
 const NAV_ITEMS = [
   { to: "/", label: "Overview", icon: LayoutDashboardIcon, exact: true },
-  { to: "/tasks", label: "Generations", icon: ImagesIcon, exact: false },
+  { to: "/tasks", label: "Tasks", icon: ImagesIcon, exact: false },
   { to: "/models", label: "Models", icon: BoxesIcon, exact: false },
   { to: "/connect", label: "Connect", icon: PlugIcon, exact: false },
 ] as const
