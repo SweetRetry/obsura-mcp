@@ -15,5 +15,5 @@
       "@workspace/ui/*": ["../../packages/ui/src/*"]
     }
   },
-  "include": ["src", "db", "crons", "queues", "*.ts"]
+  "include": ["src", "db", "crons", "queues", "test", "*.ts"]
 }

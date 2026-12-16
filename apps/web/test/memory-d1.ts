@@ -1,19 +1,21 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { DatabaseSync, type SQLInputValue, type StatementSync } from "node:sqlite"
-import { drizzle } from "drizzle-orm/sqlite-proxy"
+import { type AsyncRemoteCallback, drizzle } from "drizzle-orm/sqlite-proxy"
 
 const MIGRATIONS = new URL("../db/migrations/", import.meta.url)
 
 type Method = "run" | "all" | "values" | "get"
+type ProxyResult = Awaited<ReturnType<AsyncRemoteCallback>>
 
-function execute(statement: StatementSync, params: unknown[], method: Method) {
+function execute(statement: StatementSync, params: unknown[], method: Method): ProxyResult {
   const values = params as SQLInputValue[]
   if (method === "run") {
     statement.run(...values)
     return { rows: [] }
   }
   statement.setReturnArrays(true)
-  return { rows: method === "get" ? statement.get(...values) : statement.all(...values) }
+  const rows = method === "get" ? statement.get(...values) : statement.all(...values)
+  return { rows } as ProxyResult
 }
 
 function rejectRepeatedColumns(statement: StatementSync, sql: string) {
@@ -34,7 +36,7 @@ export function memoryD1() {
 
   return drizzle(
     async (sql, params, method) => execute(sqlite.prepare(sql), params, method),
-    async (queries) =>
+    async (queries: { sql: string; params: unknown[]; method: Method }[]) =>
       queries.map(({ sql, params, method }) => {
         const statement = sqlite.prepare(sql)
         rejectRepeatedColumns(statement, sql)

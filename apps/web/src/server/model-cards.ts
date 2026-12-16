@@ -59,7 +59,7 @@ const paramsSchemaOf = (spec: ParamSpec) => ({
 
 function referencesOf(model: Model) {
   const roles = rolesOf(model)
-  if (!roles.length) return "none"
+  if (!roles.length) return "none" as const
   return {
     max: model.maxReferences,
     roles,
