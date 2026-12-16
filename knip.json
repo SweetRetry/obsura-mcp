@@ -13,7 +13,6 @@
         "void.config.ts",
         "crons/*.ts",
         "queues/*.ts",
-        "scripts/*.mjs",
         "env.ts"
       ],
       "project": ["src/**/*.{ts,tsx,css}", "db/**/*.ts", "*.ts"],

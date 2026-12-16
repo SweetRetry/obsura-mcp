@@ -1,5 +1,40 @@
 import { defineConfig } from "vite-plus"
 
+const TECH_CHOICES = [
+  { use: "motion", instead: ["framer-motion", "react-spring", "@react-spring/web"] },
+  { use: "sonner", instead: ["react-hot-toast", "react-toastify", "notistack"] },
+  {
+    use: "zustand",
+    instead: ["redux", "react-redux", "@reduxjs/toolkit", "jotai", "recoil", "valtio", "mobx"],
+  },
+  { use: "react-hook-form", instead: ["formik", "react-final-form", "@tanstack/react-form"] },
+  { use: "zod", instead: ["yup", "joi", "valibot", "superstruct"] },
+  { use: "dayjs", instead: ["moment", "date-fns", "luxon"] },
+  {
+    use: "lucide-react",
+    instead: ["react-icons", "@heroicons/react", "@tabler/icons-react", "@phosphor-icons/react"],
+  },
+  { use: "@base-ui/react through @workspace/ui", instead: ["@radix-ui/react-*"] },
+  { use: "drizzle-orm from void/db", instead: ["kysely", "@prisma/client"] },
+  { use: "better-auth", instead: ["next-auth", "@auth/core", "lucia"] },
+]
+
+const singleChoice = TECH_CHOICES.map(({ use, instead }) => ({
+  group: instead,
+  message: `One option per concern (AGENTS.md › Tech choices): use ${use}.`,
+}))
+
+const packageExports = {
+  regex: "^@workspace/[^/]+/src/|^(\\.\\./)+packages/",
+  message: "Cross package boundaries only through public exports (AGENTS.md › Architecture).",
+}
+
+const serverOnly = {
+  group: ["*.server"],
+  message:
+    "*.server modules are server-only. Reach them through a createServerFn in *.functions.ts (AGENTS.md › Architecture).",
+}
+
 export default defineConfig({
   fmt: {
     semi: false,
@@ -29,7 +64,8 @@ export default defineConfig({
       },
     },
     rules: {
-      "no-unused-vars": ["warn", { ignoreRestSiblings: true }],
+      "no-unused-vars": ["error", { ignoreRestSiblings: true }],
+      "no-restricted-imports": ["error", { patterns: [...singleChoice, packageExports] }],
       "obsura/no-comments": "error",
       "shadcn/no-restyle": [
         "error",
@@ -57,11 +93,20 @@ export default defineConfig({
     },
     overrides: [
       {
-        files: ["apps/web/src/components/{agents,scroll-rail,ui}/**"],
+        files: ["apps/web/src/components/ui/**"],
         rules: {
           "shadcn/no-raw-colors": "off",
           "shadcn/no-inline-styles": "off",
           "shadcn/no-arbitrary-values": "off",
+        },
+      },
+      {
+        files: ["apps/web/src/components/**", "apps/web/src/lib/**"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            { patterns: [...singleChoice, packageExports, serverOnly] },
+          ],
         },
       },
       {

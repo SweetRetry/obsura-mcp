@@ -1,10 +1,29 @@
 import { readdirSync, readFileSync } from "node:fs"
-import { DatabaseSync, type SQLInputValue } from "node:sqlite"
+import { DatabaseSync, type SQLInputValue, type StatementSync } from "node:sqlite"
 import { drizzle } from "drizzle-orm/sqlite-proxy"
 
 const MIGRATIONS = new URL("../db/migrations/", import.meta.url)
 
 type Method = "run" | "all" | "values" | "get"
+
+function execute(statement: StatementSync, params: unknown[], method: Method) {
+  const values = params as SQLInputValue[]
+  if (method === "run") {
+    statement.run(...values)
+    return { rows: [] }
+  }
+  statement.setReturnArrays(true)
+  return { rows: method === "get" ? statement.get(...values) : statement.all(...values) }
+}
+
+function rejectRepeatedColumns(statement: StatementSync, sql: string) {
+  const names = statement.columns().map((column) => column.name)
+  const repeated = names.filter((name, index) => names.indexOf(name) !== index)
+  if (repeated.length)
+    throw new Error(
+      `D1 batch keys each row by column name, so ${repeated.join(", ")} would overwrite an earlier column and shift the values. Alias it or drop one: ${sql}`
+    )
+}
 
 export function memoryD1() {
   const sqlite = new DatabaseSync(":memory:")
@@ -13,19 +32,13 @@ export function memoryD1() {
     .sort())
     sqlite.exec(readFileSync(new URL(name, MIGRATIONS), "utf8"))
 
-  const query = (sql: string, params: unknown[], method: Method) => {
-    const statement = sqlite.prepare(sql)
-    const values = params as SQLInputValue[]
-    if (method === "run") {
-      statement.run(...values)
-      return { rows: [] }
-    }
-    statement.setReturnArrays(true)
-    return { rows: method === "get" ? statement.get(...values) : statement.all(...values) }
-  }
-
   return drizzle(
-    async (sql, params, method) => query(sql, params, method),
-    async (queries) => queries.map(({ sql, params, method }) => query(sql, params, method))
+    async (sql, params, method) => execute(sqlite.prepare(sql), params, method),
+    async (queries) =>
+      queries.map(({ sql, params, method }) => {
+        const statement = sqlite.prepare(sql)
+        rejectRepeatedColumns(statement, sql)
+        return execute(statement, params, method)
+      })
   )
 }
