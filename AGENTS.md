@@ -45,7 +45,7 @@ One option per concern. Don't add alternatives. `TECH_CHOICES` in `vite.config.t
 
 ## Git
 
-Edit, commit and push directly on `main`, without feature branches or pull requests. Every push deploys to production, so run `pnpm verify` first.
+Edit, commit and push directly on `main`, without feature branches or pull requests. Every push deploys to production, so run `pnpm verify` first. Once it passes, pushing is approved: go ahead without asking. A force-push still needs confirmation.
 
 ## Verification
 
