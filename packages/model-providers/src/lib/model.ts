@@ -22,10 +22,12 @@ export type ImageCapability =
 export type VideoCapability =
   | "text-to-video"
   | "first-frame"
+  | "last-frame"
   | "first-last-frame"
   | "reference-to-video"
   | "video-edit"
   | "video-extend"
+  | "draft-to-final"
   | "web-search"
 
 export type AudioCapability = "text-to-audio" | "reference-to-audio" | "multi-turn"
@@ -48,13 +50,23 @@ export type ApiId =
   | "gemini-audio"
   | "gemini-decision"
   | "gemini-image"
+  | "happywan-video"
+  | "kling-video"
   | "midjourney"
   | "minimax-video"
   | "suno-music"
 
-export type Mode = "layers" | "edit" | "upscale" | "svg" | "transparent"
+export type Mode = "layers" | "edit" | "extend" | "final" | "upscale" | "svg" | "transparent"
 
-export type Maker = "openai" | "google" | "midjourney" | "minimax" | "suno" | "bytedance"
+export type Maker =
+  | "openai"
+  | "google"
+  | "midjourney"
+  | "minimax"
+  | "suno"
+  | "bytedance"
+  | "alibaba"
+  | "kuaishou"
 
 type Entry = {
   id: string
@@ -84,16 +96,20 @@ export const hasCapability = (model: Model, capability: Capability) =>
 export const apiModelOf = (model: Model) => model.apiModel ?? model.id
 
 export const maxRunsOf = (model: Model) =>
-  model.modality === "decision" || model.mode === "upscale" || (model.outputsPerRun ?? 1) > 1
+  model.modality === "decision" ||
+  (model.mode && MODES[model.mode].single) ||
+  (model.outputsPerRun ?? 1) > 1
     ? 1
     : 4
 
 export type PromptUse = "required" | "optional" | "none"
 
-const MODES: Record<Mode, { prompt: PromptUse; needsSource: boolean }> = {
+const MODES: Record<Mode, { prompt: PromptUse; needsSource: boolean; single?: true }> = {
   layers: { prompt: "optional", needsSource: true },
   edit: { prompt: "required", needsSource: true },
-  upscale: { prompt: "none", needsSource: true },
+  extend: { prompt: "required", needsSource: true },
+  final: { prompt: "none", needsSource: true, single: true },
+  upscale: { prompt: "none", needsSource: true, single: true },
   svg: { prompt: "required", needsSource: false },
   transparent: { prompt: "required", needsSource: false },
 }
@@ -101,5 +117,7 @@ const MODES: Record<Mode, { prompt: PromptUse; needsSource: boolean }> = {
 export const promptUseOf = (model: Model): PromptUse =>
   model.modality === "decision" ? "optional" : model.mode ? MODES[model.mode].prompt : "required"
 
-export const needsSourceOf = (model: Model) =>
-  model.mode !== undefined && MODES[model.mode].needsSource
+export function sourceOf(model: Model): "video" | "reference" | undefined {
+  if (!model.mode || !MODES[model.mode].needsSource) return undefined
+  return model.modality === "video" ? "video" : "reference"
+}

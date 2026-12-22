@@ -1,5 +1,5 @@
 import { mediaOf, type Reference } from "./input"
-import type { Model } from "./model"
+import { type Model, sourceOf } from "./model"
 import { type ChoiceKey, defaultsOf, type Params } from "./params"
 import type { Usage } from "./result"
 
@@ -12,6 +12,7 @@ export type Rates = Rate | { by: ChoiceKey; rates: Readonly<Record<string, Rate>
 export type Pricing = {
   rates: Rates
   videoIn?: Rates
+  inputVideoSecond?: Rates
   referenceImage?: Rate
 } & (
   | { per: "output" | "call" | "second" | "minute" }
@@ -27,7 +28,10 @@ export const usdOf = (rate: Rate, units = 1) =>
 
 export type Inputs = { images: number; videoIn: boolean }
 
-const NO_INPUTS: Inputs = { images: 0, videoIn: false }
+const requiredInputsOf = (model: Model): Inputs => ({
+  images: 0,
+  videoIn: sourceOf(model) === "video",
+})
 
 export function inputsOf(references: readonly Reference[]): Inputs {
   const media = references.map(mediaOf)
@@ -46,7 +50,7 @@ function rateOf(rates: Rates, model: Model, params: Partial<Params>): Rate | nul
 export function priceOf(
   model: Model,
   params: Partial<Params> = {},
-  inputs = NO_INPUTS
+  inputs = requiredInputsOf(model)
 ): Price | null {
   const pricing = model.price
   if (!pricing) return null
@@ -81,7 +85,9 @@ function runUsd(model: Model, params: Partial<Params>, inputs: Inputs): number |
     case "call":
       return usdOf(price) + references
     case "second":
-      return params.duration === undefined ? null : usdOf(price, params.duration) + references
+      return params.duration === undefined || (model.price?.inputVideoSecond && inputs.videoIn)
+        ? null
+        : usdOf(price, params.duration) + references
     case "minute":
       return null
     case "million-tokens": {
@@ -97,7 +103,7 @@ export function quoteOf(
   model: Model,
   params: Partial<Params>,
   runs: number,
-  inputs = NO_INPUTS
+  inputs = requiredInputsOf(model)
 ): Quote {
   const run = runUsd(model, params, inputs)
   return { usd: run === null ? null : run * runs, price: priceOf(model, params, inputs) }
@@ -107,7 +113,7 @@ export function costOf(
   model: Model,
   params: Partial<Params>,
   delivered: { runs: number; outputs: number } & Usage,
-  inputs = NO_INPUTS
+  inputs = requiredInputsOf(model)
 ): number | null {
   if (delivered.runs === 0) return 0
   const price = priceOf(model, params, inputs)
@@ -121,6 +127,9 @@ export function costOf(
     const each = tokensUsd(model, params, price, inputs)
     return each === null ? null : each * delivered.outputs + references
   }
+  if (model.price?.inputVideoSecond && inputs.videoIn) return null
+  if (price.per === "second" && delivered.seconds !== undefined)
+    return usdOf(price, delivered.seconds) + references
   if (price.per === "minute" && delivered.seconds !== undefined)
     return usdOf(price, delivered.seconds / 60) + references
   if (price.per === "output") return usdOf(price, delivered.outputs) + references

@@ -534,6 +534,7 @@ const CAPABILITIES: Record<string, string> = {
   "multi-reference": "Multi-ref",
   "mask-edit": "Mask",
   "first-frame": "First frame",
+  "last-frame": "End frame",
   "first-last-frame": "Start/end frame",
   "reference-to-video": "Ref media",
   "reference-to-audio": "Ref audio",
@@ -543,6 +544,7 @@ const CAPABILITIES: Record<string, string> = {
   "video-to-image": "Video ref",
   "video-edit": "Video edit",
   "video-extend": "Extend",
+  "draft-to-final": "Finish a draft",
   "multi-turn": "Multi-turn",
   "web-search": "Web search",
   noul: "Yes / no",
@@ -674,6 +676,7 @@ function ListPrice({ model }: { model: Model }) {
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-xs">
       {table(price.rates)}
       {price.videoIn && table(price.videoIn, "video in")}
+      {price.inputVideoSecond && table(price.inputVideoSecond, "plus input video")}
       {price.referenceImage && (
         <>
           <dt className="text-muted-foreground">Reference image</dt>

@@ -36,7 +36,11 @@ describe("catalog", () => {
 
   it("keys every rate table on a control the model has, and every rate on one of its values", () => {
     for (const model of models) {
-      for (const rates of [model.price?.rates, model.price?.videoIn]) {
+      for (const rates of [
+        model.price?.rates,
+        model.price?.videoIn,
+        model.price?.inputVideoSecond,
+      ]) {
         if (!rates || !("by" in rates)) continue
         const spec = model.params[rates.by]
         expect(spec, model.name).toBeDefined()
@@ -102,6 +106,26 @@ describe("price", () => {
     const delivered = { runs: 1, outputs: 1, seconds: 30 }
     expect(costOf(audio, {}, delivered)).toBeCloseTo(cny(0.5))
     expect(costOf(audio, {}, delivered, { images: 0, videoIn: true })).toBeCloseTo(cny(3))
+  })
+
+  it("quotes Kling and HappyWan by the second, and costs the seconds delivered", () => {
+    const draft = { resolution: "480p", duration: 6 } as const
+    expect(quoteOf(named("Kling 4.5 Preview"), draft, 1).usd).toBeCloseTo(cny(2.4))
+    expect(quoteOf(named("HappyWan"), draft, 1).usd).toBeCloseTo(cny(1.8))
+    const final = named("Kling 4.5 Preview Final")
+    const source = { images: 0, videoIn: true }
+    expect(quoteOf(final, {}, 1, source).usd).toBeNull()
+    expect(costOf(final, {}, { runs: 1, outputs: 1, seconds: 6 }, source)).toBeCloseTo(cny(9))
+  })
+
+  it("leaves a HappyWan run with a video in unpriced, since Tu-zi reports no input seconds", () => {
+    const params = { resolution: "480p", duration: 5 } as const
+    const source = { images: 0, videoIn: true }
+    expect(quoteOf(named("HappyWan"), params, 1, source).usd).toBeNull()
+    expect(quoteOf(named("HappyWan Extend"), params, 1).usd).toBeNull()
+    expect(
+      costOf(named("HappyWan"), params, { runs: 1, outputs: 1, seconds: 5 }, source)
+    ).toBeNull()
   })
 
   it("keeps Seedance 2.0 Fast and Mini at their own published rates", () => {

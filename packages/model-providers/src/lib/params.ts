@@ -26,7 +26,7 @@ export type Quality = "low" | "medium" | "high" | "xhigh" | "max"
 
 export type Complexity = "low" | "medium" | "high"
 
-export type AudioFormat = "mp3" | "wav"
+export type Format = "mp3" | "wav" | "mp4" | "mov"
 
 export type MediaResolution = "auto" | "low" | "medium" | "high" | "ultra_high"
 
@@ -35,7 +35,7 @@ export type Params = {
   resolution: Resolution
   quality: Quality
   complexity: Complexity
-  format: AudioFormat
+  format: Format
   mediaResolution: MediaResolution
   count: number
   duration: number

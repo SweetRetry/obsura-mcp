@@ -2,7 +2,6 @@ import {
   defaultsOf,
   maxRunsOf,
   type Model,
-  needsSourceOf,
   promptUseOf,
   type ParamKey,
   type ParamSpec,
@@ -13,6 +12,7 @@ import {
   type Rates,
   referenceMediaOf,
   rolesOf,
+  sourceOf,
 } from "@workspace/model-providers"
 import { z } from "zod"
 
@@ -60,12 +60,13 @@ const paramsSchemaOf = (spec: ParamSpec) => ({
 function referencesOf(model: Model) {
   const roles = rolesOf(model)
   if (!roles.length) return "none" as const
+  const source = sourceOf(model)
   return {
     max: model.maxReferences,
     roles,
     media: referenceMediaOf(model),
     mimes: model.referenceMimes,
-    required: needsSourceOf(model) || undefined,
+    required: source === "reference" ? true : source,
     framesOrReferences: model.framesAlone,
   }
 }
@@ -92,6 +93,7 @@ function priceOf(price: Pricing | null) {
   return [
     `${ratesText(price.rates)} ${PER[price.per]}`,
     price.videoIn && `with a video reference ${ratesText(price.videoIn)}`,
+    price.inputVideoSecond && `plus ${ratesText(price.inputVideoSecond)} per second of input video`,
     price.referenceImage && `plus ${rateText(price.referenceImage)} per reference image`,
   ]
     .filter(Boolean)

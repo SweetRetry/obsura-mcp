@@ -49,6 +49,7 @@ const EXT: Record<string, string> = {
   "image/svg+xml": "svg",
   "image/webp": "webp",
   "video/mp4": "mp4",
+  "video/quicktime": "mov",
   "audio/mpeg": "mp3",
   "audio/wav": "wav",
 }

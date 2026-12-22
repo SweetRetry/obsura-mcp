@@ -1,5 +1,7 @@
+import alibaba from "@lobehub/icons-static-svg/icons/alibaba.svg?url"
 import bytedance from "@lobehub/icons-static-svg/icons/bytedance.svg?url"
 import google from "@lobehub/icons-static-svg/icons/google.svg?url"
+import kling from "@lobehub/icons-static-svg/icons/kling.svg?url"
 import midjourney from "@lobehub/icons-static-svg/icons/midjourney.svg?url"
 import minimax from "@lobehub/icons-static-svg/icons/minimax.svg?url"
 import openai from "@lobehub/icons-static-svg/icons/openai.svg?url"
@@ -17,6 +19,8 @@ export const MAKERS: Record<Maker, { name: string; logo: string }> = {
   minimax: { name: "MiniMax", logo: minimax },
   suno: { name: "Suno", logo: suno },
   bytedance: { name: "ByteDance", logo: bytedance },
+  alibaba: { name: "Alibaba", logo: alibaba },
+  kuaishou: { name: "Kuaishou", logo: kling },
 }
 
 export function ModelLogo({ maker, className }: { maker: Maker; className?: string }) {

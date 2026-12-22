@@ -2,14 +2,7 @@ import geminiDecision2Guide from "../guides/gemini-decision-2.md?raw"
 import lyria4Guide from "../guides/lyria-4.md?raw"
 import nanoBanana3Guide from "../guides/nano-banana-3.md?raw"
 import type { Model } from "../lib/model"
-import type {
-  AudioFormat,
-  Choice,
-  MediaResolution,
-  Quality,
-  Resolution,
-  Shape,
-} from "../lib/params"
+import type { Choice, Format, MediaResolution, Quality, Resolution, Shape } from "../lib/params"
 import type { Pricing, Rate } from "../lib/price"
 import type { Provider } from "../lib/provider"
 
@@ -179,7 +172,7 @@ export const googleModels: Model[] = [
     modality: "audio",
     api: "gemini-audio",
     capabilities: ["text-to-audio", "reference-to-audio", "multi-turn"],
-    params: { format: { options: ["mp3", "wav"] as readonly AudioFormat[], default: "mp3" } },
+    params: { format: { options: ["mp3", "wav"] as readonly Format[], default: "mp3" } },
     maxReferences: 2,
     referenceMedia: ["audio"],
     guide: lyria4Guide,

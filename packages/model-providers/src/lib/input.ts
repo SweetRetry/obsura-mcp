@@ -4,7 +4,7 @@ import {
   hasCapability,
   type MediaModality,
   type Model,
-  needsSourceOf,
+  sourceOf,
   type ReferenceMedia,
   promptUseOf,
 } from "./model"
@@ -16,12 +16,14 @@ export type Reference = { role: ReferenceRole; url: string; mime: string }
 
 const MEDIA = new Set<string>(["image", "video", "audio"] satisfies MediaModality[])
 
-const ROLE_CAPABILITIES = {
-  mask: "mask-edit",
-  "first-frame": "first-frame",
-  "last-frame": "first-last-frame",
-  continue: "multi-turn",
-} as const satisfies Record<Exclude<ReferenceRole, "reference">, Capability>
+const ROLE_CAPABILITIES: Record<Exclude<ReferenceRole, "reference">, Capability[]> = {
+  mask: ["mask-edit"],
+  "first-frame": ["first-frame"],
+  "last-frame": ["last-frame", "first-last-frame"],
+  continue: ["multi-turn", "draft-to-final"],
+}
+
+const SINGLE_ROLES = ["first-frame", "last-frame", "continue"] as const satisfies ReferenceRole[]
 
 const GUIDE_CAPABILITIES: Capability[] = [
   "image-edit",
@@ -39,7 +41,7 @@ const GUIDE_CAPABILITIES: Capability[] = [
 export function rolesOf(model: Model): ReferenceRole[] {
   if (model.referenceMimes) return ["reference"]
   const special = (Object.keys(ROLE_CAPABILITIES) as (keyof typeof ROLE_CAPABILITIES)[]).filter(
-    (role) => hasCapability(model, ROLE_CAPABILITIES[role])
+    (role) => ROLE_CAPABILITIES[role].some((capability) => hasCapability(model, capability))
   )
   const guided = GUIDE_CAPABILITIES.some((capability) => hasCapability(model, capability))
   return guided ? ["reference", ...special] : special
@@ -70,12 +72,12 @@ export type Issue = { path: string; message: string }
 export type Checked<T> = { ok: true; value: T } | { ok: false; issues: Issue[] }
 
 function capabilitiesFor(model: Model, reference: Reference, guides: number): Capability[] {
-  if (reference.role !== "reference") return [ROLE_CAPABILITIES[reference.role]]
+  if (reference.role !== "reference") return ROLE_CAPABILITIES[reference.role]
   if (model.modality === "audio") return ["reference-to-audio"]
   if (model.modality === "video") {
     return mediaOf(reference) === "video"
       ? ["reference-to-video", "video-edit", "video-extend"]
-      : ["reference-to-video"]
+      : ["reference-to-video", "video-edit"]
   }
   if (mediaOf(reference) === "video") return ["video-to-image"]
   return guides > 1
@@ -111,7 +113,11 @@ function referenceIssue(model: Model, reference: Reference, guides: number): str
 export function referenceMediaOf(model: Model): ReferenceMedia[] {
   if (model.referenceMimes)
     return [...new Set(model.referenceMimes.map((mime) => mediaOf({ mime })))]
-  if (!rolesOf(model).includes("reference")) return ["image"]
+  const roles = rolesOf(model)
+  if (!roles.includes("reference"))
+    return roles.includes("continue") && model.modality !== "decision"
+      ? [model.modality]
+      : ["image"]
   return (["image", "video", "audio"] as const).filter(
     (media) => !referenceIssue(model, { role: "reference", url: "", mime: `${media}/*` }, 1)
   )
@@ -165,15 +171,19 @@ export function resolveInput(model: Model, input: GenerationInput): Checked<Reso
     if (message) issues.push({ path: `references.${index}`, message })
   })
   const has = (role: Reference["role"]) => references.some((reference) => reference.role === role)
-  if (references.filter((reference) => reference.role === "continue").length > 1) {
-    issues.push({ path: "references", message: "takes at most one continue reference" })
+  for (const role of SINGLE_ROLES) {
+    if (references.filter((reference) => reference.role === role).length > 1)
+      issues.push({ path: "references", message: `takes at most one ${role} reference` })
   }
-  if (has("last-frame") && !has("first-frame")) {
+  if (has("last-frame") && !has("first-frame") && !hasCapability(model, "last-frame")) {
     issues.push({ path: "references", message: "a last frame needs a first frame" })
   }
-  if (needsSourceOf(model) && !references.length) {
-    issues.push({ path: "references", message: `${model.name} needs a reference to work on` })
-  }
+  const source = sourceOf(model)
+  if (
+    source &&
+    !references.some((reference) => source === "reference" || mediaOf(reference) === source)
+  )
+    issues.push({ path: "references", message: `${model.name} needs a ${source} to work on` })
   if (model.framesAlone && (has("first-frame") || has("last-frame")) && has("reference")) {
     issues.push({
       path: "references",

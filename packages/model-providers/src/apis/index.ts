@@ -9,6 +9,8 @@ import { midjourney } from "./midjourney"
 import { openaiImages } from "./openai-images"
 import { sunoMusic } from "./suno-music"
 import { arkVideo } from "./video/ark"
+import { happywanVideo } from "./video/happywan"
+import { klingVideo } from "./video/kling"
 import { minimaxVideo } from "./video/minimax"
 
 const ADAPTERS: Record<ApiId, Adapter> = {
@@ -19,6 +21,8 @@ const ADAPTERS: Record<ApiId, Adapter> = {
   "gemini-audio": geminiAudio,
   "gemini-decision": geminiDecision,
   "gemini-image": geminiImage,
+  "happywan-video": happywanVideo,
+  "kling-video": klingVideo,
   midjourney,
   "minimax-video": minimaxVideo,
   "suno-music": sunoMusic,

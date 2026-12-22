@@ -674,7 +674,10 @@ describe("Lyria 4 through Google AI Studio", () => {
       { path: "references", message: "takes at most one continue reference" },
     ])
     expect(issuesOf(model("Seed Audio 1.5"), { prompt: "edit", references: [prev] })).toEqual([
-      { path: "references.0", message: "Seed Audio 1.5 does not support multi-turn" },
+      {
+        path: "references.0",
+        message: "Seed Audio 1.5 does not support multi-turn or draft-to-final",
+      },
     ])
   })
 
@@ -765,9 +768,7 @@ describe("one model, several ways to call it", () => {
     ])
     expect(
       issuesOf(model("Seedance 2.5 Edit"), { prompt: "make it night", references: [photo] })
-    ).toEqual([
-      { path: "references.0", message: "Seedance 2.5 Edit does not support reference-to-video" },
-    ])
+    ).toEqual([{ path: "references", message: "Seedance 2.5 Edit needs a video to work on" }])
   })
 
   it("sends an edit as Ark's edit task, in the input's shape and length", () => {

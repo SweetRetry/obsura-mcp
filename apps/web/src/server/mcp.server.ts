@@ -266,7 +266,7 @@ const TOOLS = {
               .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
               .optional()
               .describe("Keys from the params schema of the model's card; the rest take defaults."),
-            references: z.array(reference).max(50).optional(),
+            references: z.array(reference).max(70).optional(),
             questions: z
               .record(z.string(), z.unknown())
               .optional()

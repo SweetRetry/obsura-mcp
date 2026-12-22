@@ -63,14 +63,18 @@ describe("model cards", () => {
       }
       const prompt = specOf(model).prompt === "none" ? "" : "x"
       if (references === "none") return
-      expect(issuesOf({ prompt }).length > 0).toBe(references.required === true)
+      expect(issuesOf({ prompt }).length > 0).toBe(references.required !== undefined)
       for (const media of references.media) {
-        const reference = {
-          role: "reference" as const,
-          url: `https://r/x.${media}`,
-          mime: MIME[media as keyof typeof MIME],
-        }
-        const checked = resolveInput(model, { prompt, references: [reference] })
+        const referenceOf = (kind: keyof typeof MIME) => ({
+          role: references.roles[0]!,
+          url: `https://r/x.${kind}`,
+          mime: MIME[kind],
+        })
+        const source = references.required === "video" && media !== "video"
+        const checked = resolveInput(model, {
+          prompt,
+          references: [...(source ? [referenceOf("video")] : []), referenceOf(media)],
+        })
         const mediaIssues = checked.ok
           ? []
           : checked.issues.filter((issue) => issue.path.startsWith("references"))
