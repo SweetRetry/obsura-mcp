@@ -120,7 +120,8 @@ export async function readJson<File>(
           if (escaped) {
             if (chunk[index] !== SLASH) throw new Error("Unexpected escape inside base64")
             escaped = false
-            await sink!.write(decoder.push(Uint8Array.of(SLASH)))
+            sink ??= open()
+            await sink.write(decoder.push(Uint8Array.of(SLASH)))
             index++
             continue
           }
@@ -128,15 +129,18 @@ export async function readJson<File>(
           const end = quote < 0 ? chunk.length : quote
           const backslash = chunk.indexOf(BACKSLASH, index)
           const stop = backslash >= 0 && backslash < end ? backslash : end
-          if (stop > index) await sink!.write(decoder.push(chunk.subarray(index, stop)))
+          if (stop > index) {
+            sink ??= open()
+            await sink.write(decoder.push(chunk.subarray(index, stop)))
+          }
           if (stop === chunk.length) break
           if (stop === backslash) {
             escaped = true
             index = stop + 1
             continue
           }
-          await sink!.write(decoder.end())
-          const file = await sink!.close()
+          await sink?.write(decoder.end())
+          const file = sink ? await sink.close() : ""
           sink = null
           skeleton.push(encoder.encode(JSON.stringify(file)))
           state = "value"
@@ -176,7 +180,6 @@ export async function readJson<File>(
           else if (isMedia()) {
             skeleton.push(chunk.slice(copyFrom, index - 1))
             copyFrom = -1
-            sink = open()
             state = "media"
           } else state = "string"
         }

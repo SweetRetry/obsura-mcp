@@ -7,7 +7,9 @@ import { type Output, storedFile } from "../lib/result"
 import { type Adapter, json, unreadable } from "./api"
 
 const response = z.object({
-  data: z.array(z.object({ b64_json: storedFile.optional(), url: z.string().optional() })),
+  data: z.array(
+    z.object({ b64_json: storedFile.or(z.literal("")).optional(), url: z.string().optional() })
+  ),
 })
 
 function sizeOf(ratio: AspectRatio): string {

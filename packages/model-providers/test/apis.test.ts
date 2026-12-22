@@ -318,6 +318,17 @@ describe("every provider's answer, one result shape", () => {
       state: "done",
       result: { type: "image", results: [{ asset: { kind: "stored", file } }] },
     })
+    expect(
+      apiOf(model("GPT Image 2")).read({
+        data: [{ b64_json: "", url: "https://cdn.example/a.png" }],
+      })
+    ).toEqual({
+      state: "done",
+      result: {
+        type: "image",
+        results: [{ asset: { kind: "url", url: "https://cdn.example/a.png" } }],
+      },
+    })
     expect(apiOf(model("GPT Image 2")).base64Paths).toEqual([["b64_json"]])
   })
 

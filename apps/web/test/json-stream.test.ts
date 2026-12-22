@@ -125,4 +125,14 @@ describe("reading a provider answer as a stream", () => {
       unreadable: expect.stringContaining("JSON"),
     })
   })
+
+  test("saves no file for an empty base64 field, so its url is used instead", async () => {
+    const { saved, open } = recorder()
+    const answer = '{"data":[{"b64_json":"","url":"https://cdn.example/a.png"}]}'
+    const read = await readJson(streamOf(answer, 1), [["b64_json"]], open)
+    expect(saved).toEqual([])
+    expect(read).toEqual({
+      value: { data: [{ b64_json: "", url: "https://cdn.example/a.png" }] },
+    })
+  })
 })
