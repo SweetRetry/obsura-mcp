@@ -15,14 +15,17 @@ import { Route as McpRouteImport } from './routes/mcp'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known/$'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppAssetsRouteRouteImport } from './routes/_app/assets/route'
 import { Route as AppConnectRouteImport } from './routes/_app/connect'
 import { Route as AppCostsRouteImport } from './routes/_app/costs'
+import { Route as AppLogRouteRouteImport } from './routes/_app/log/route'
 import { Route as AppModelsRouteImport } from './routes/_app/models'
-import { Route as AppTasksRouteRouteImport } from './routes/_app/tasks/route'
 import { Route as DevSignInRouteImport } from './routes/dev/sign-in'
 import { Route as FFileRouteImport } from './routes/f/$file'
-import { Route as AppSkillsSkillNameRouteImport } from './routes/_app/skills.$skillName'
-import { Route as AppTasksTaskIdRouteImport } from './routes/_app/tasks/$taskId'
+import { Route as AppAssetsAssetIdRouteImport } from './routes/_app/assets/$assetId'
+import { Route as AppLogTaskIdRouteImport } from './routes/_app/log/$taskId'
+import { Route as AppSkillsIndexRouteImport } from './routes/_app/skills/index'
+import { Route as AppSkillsSkillNameRouteImport } from './routes/_app/skills/$skillName'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const AppRoute = AppRouteImport.update({
@@ -54,6 +57,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAssetsRouteRoute = AppAssetsRouteRouteImport.update({
+  id: '/assets',
+  path: '/assets',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppConnectRoute = AppConnectRouteImport.update({
   id: '/connect',
   path: '/connect',
@@ -64,14 +72,14 @@ const AppCostsRoute = AppCostsRouteImport.update({
   path: '/costs',
   getParentRoute: () => AppRoute,
 } as any)
+const AppLogRouteRoute = AppLogRouteRouteImport.update({
+  id: '/log',
+  path: '/log',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppModelsRoute = AppModelsRouteImport.update({
   id: '/models',
   path: '/models',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppTasksRouteRoute = AppTasksRouteRouteImport.update({
-  id: '/tasks',
-  path: '/tasks',
   getParentRoute: () => AppRoute,
 } as any)
 const DevSignInRoute = DevSignInRouteImport.update({
@@ -84,15 +92,25 @@ const FFileRoute = FFileRouteImport.update({
   path: '/f/$file',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppAssetsAssetIdRoute = AppAssetsAssetIdRouteImport.update({
+  id: '/$assetId',
+  path: '/$assetId',
+  getParentRoute: () => AppAssetsRouteRoute,
+} as any)
+const AppLogTaskIdRoute = AppLogTaskIdRouteImport.update({
+  id: '/$taskId',
+  path: '/$taskId',
+  getParentRoute: () => AppLogRouteRoute,
+} as any)
+const AppSkillsIndexRoute = AppSkillsIndexRouteImport.update({
+  id: '/skills/',
+  path: '/skills/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSkillsSkillNameRoute = AppSkillsSkillNameRouteImport.update({
   id: '/skills/$skillName',
   path: '/skills/$skillName',
   getParentRoute: () => AppRoute,
-} as any)
-const AppTasksTaskIdRoute = AppTasksTaskIdRouteImport.update({
-  id: '/$taskId',
-  path: '/$taskId',
-  getParentRoute: () => AppTasksRouteRoute,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
@@ -105,22 +123,26 @@ export interface FileRoutesByFullPath {
   '/consent': typeof ConsentRoute
   '/mcp': typeof McpRoute
   '/sign-in': typeof SignInRoute
-  '/tasks': typeof AppTasksRouteRouteWithChildren
+  '/assets': typeof AppAssetsRouteRouteWithChildren
+  '/log': typeof AppLogRouteRouteWithChildren
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/connect': typeof AppConnectRoute
   '/costs': typeof AppCostsRoute
   '/models': typeof AppModelsRoute
   '/dev/sign-in': typeof DevSignInRoute
   '/f/$file': typeof FFileRoute
+  '/assets/$assetId': typeof AppAssetsAssetIdRoute
+  '/log/$taskId': typeof AppLogTaskIdRoute
   '/skills/$skillName': typeof AppSkillsSkillNameRoute
-  '/tasks/$taskId': typeof AppTasksTaskIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/skills/': typeof AppSkillsIndexRoute
 }
 export interface FileRoutesByTo {
   '/consent': typeof ConsentRoute
   '/mcp': typeof McpRoute
   '/sign-in': typeof SignInRoute
-  '/tasks': typeof AppTasksRouteRouteWithChildren
+  '/assets': typeof AppAssetsRouteRouteWithChildren
+  '/log': typeof AppLogRouteRouteWithChildren
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/connect': typeof AppConnectRoute
   '/costs': typeof AppCostsRoute
@@ -128,9 +150,11 @@ export interface FileRoutesByTo {
   '/dev/sign-in': typeof DevSignInRoute
   '/f/$file': typeof FFileRoute
   '/': typeof AppIndexRoute
+  '/assets/$assetId': typeof AppAssetsAssetIdRoute
+  '/log/$taskId': typeof AppLogTaskIdRoute
   '/skills/$skillName': typeof AppSkillsSkillNameRoute
-  '/tasks/$taskId': typeof AppTasksTaskIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/skills': typeof AppSkillsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -138,7 +162,8 @@ export interface FileRoutesById {
   '/consent': typeof ConsentRoute
   '/mcp': typeof McpRoute
   '/sign-in': typeof SignInRoute
-  '/_app/tasks': typeof AppTasksRouteRouteWithChildren
+  '/_app/assets': typeof AppAssetsRouteRouteWithChildren
+  '/_app/log': typeof AppLogRouteRouteWithChildren
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/_app/connect': typeof AppConnectRoute
   '/_app/costs': typeof AppCostsRoute
@@ -146,9 +171,11 @@ export interface FileRoutesById {
   '/dev/sign-in': typeof DevSignInRoute
   '/f/$file': typeof FFileRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/assets/$assetId': typeof AppAssetsAssetIdRoute
+  '/_app/log/$taskId': typeof AppLogTaskIdRoute
   '/_app/skills/$skillName': typeof AppSkillsSkillNameRoute
-  '/_app/tasks/$taskId': typeof AppTasksTaskIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/_app/skills/': typeof AppSkillsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -157,22 +184,26 @@ export interface FileRouteTypes {
     | '/consent'
     | '/mcp'
     | '/sign-in'
-    | '/tasks'
+    | '/assets'
+    | '/log'
     | '/.well-known/$'
     | '/connect'
     | '/costs'
     | '/models'
     | '/dev/sign-in'
     | '/f/$file'
+    | '/assets/$assetId'
+    | '/log/$taskId'
     | '/skills/$skillName'
-    | '/tasks/$taskId'
     | '/api/auth/$'
+    | '/skills/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/consent'
     | '/mcp'
     | '/sign-in'
-    | '/tasks'
+    | '/assets'
+    | '/log'
     | '/.well-known/$'
     | '/connect'
     | '/costs'
@@ -180,16 +211,19 @@ export interface FileRouteTypes {
     | '/dev/sign-in'
     | '/f/$file'
     | '/'
+    | '/assets/$assetId'
+    | '/log/$taskId'
     | '/skills/$skillName'
-    | '/tasks/$taskId'
     | '/api/auth/$'
+    | '/skills'
   id:
     | '__root__'
     | '/_app'
     | '/consent'
     | '/mcp'
     | '/sign-in'
-    | '/_app/tasks'
+    | '/_app/assets'
+    | '/_app/log'
     | '/.well-known/$'
     | '/_app/connect'
     | '/_app/costs'
@@ -197,9 +231,11 @@ export interface FileRouteTypes {
     | '/dev/sign-in'
     | '/f/$file'
     | '/_app/'
+    | '/_app/assets/$assetId'
+    | '/_app/log/$taskId'
     | '/_app/skills/$skillName'
-    | '/_app/tasks/$taskId'
     | '/api/auth/$'
+    | '/_app/skills/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -257,6 +293,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/assets': {
+      id: '/_app/assets'
+      path: '/assets'
+      fullPath: '/assets'
+      preLoaderRoute: typeof AppAssetsRouteRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/connect': {
       id: '/_app/connect'
       path: '/connect'
@@ -271,18 +314,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCostsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/log': {
+      id: '/_app/log'
+      path: '/log'
+      fullPath: '/log'
+      preLoaderRoute: typeof AppLogRouteRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/models': {
       id: '/_app/models'
       path: '/models'
       fullPath: '/models'
       preLoaderRoute: typeof AppModelsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/tasks': {
-      id: '/_app/tasks'
-      path: '/tasks'
-      fullPath: '/tasks'
-      preLoaderRoute: typeof AppTasksRouteRouteImport
       parentRoute: typeof AppRoute
     }
     '/dev/sign-in': {
@@ -299,19 +342,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FFileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/assets/$assetId': {
+      id: '/_app/assets/$assetId'
+      path: '/$assetId'
+      fullPath: '/assets/$assetId'
+      preLoaderRoute: typeof AppAssetsAssetIdRouteImport
+      parentRoute: typeof AppAssetsRouteRoute
+    }
+    '/_app/log/$taskId': {
+      id: '/_app/log/$taskId'
+      path: '/$taskId'
+      fullPath: '/log/$taskId'
+      preLoaderRoute: typeof AppLogTaskIdRouteImport
+      parentRoute: typeof AppLogRouteRoute
+    }
+    '/_app/skills/': {
+      id: '/_app/skills/'
+      path: '/skills'
+      fullPath: '/skills/'
+      preLoaderRoute: typeof AppSkillsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/skills/$skillName': {
       id: '/_app/skills/$skillName'
       path: '/skills/$skillName'
       fullPath: '/skills/$skillName'
       preLoaderRoute: typeof AppSkillsSkillNameRouteImport
       parentRoute: typeof AppRoute
-    }
-    '/_app/tasks/$taskId': {
-      id: '/_app/tasks/$taskId'
-      path: '/$taskId'
-      fullPath: '/tasks/$taskId'
-      preLoaderRoute: typeof AppTasksTaskIdRouteImport
-      parentRoute: typeof AppTasksRouteRoute
     }
     '/api/auth/$': {
       id: '/api/auth/$'
@@ -323,34 +380,50 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface AppTasksRouteRouteChildren {
-  AppTasksTaskIdRoute: typeof AppTasksTaskIdRoute
+interface AppAssetsRouteRouteChildren {
+  AppAssetsAssetIdRoute: typeof AppAssetsAssetIdRoute
 }
 
-const AppTasksRouteRouteChildren: AppTasksRouteRouteChildren = {
-  AppTasksTaskIdRoute: AppTasksTaskIdRoute,
+const AppAssetsRouteRouteChildren: AppAssetsRouteRouteChildren = {
+  AppAssetsAssetIdRoute: AppAssetsAssetIdRoute,
 }
 
-const AppTasksRouteRouteWithChildren = AppTasksRouteRoute._addFileChildren(
-  AppTasksRouteRouteChildren,
+const AppAssetsRouteRouteWithChildren = AppAssetsRouteRoute._addFileChildren(
+  AppAssetsRouteRouteChildren,
+)
+
+interface AppLogRouteRouteChildren {
+  AppLogTaskIdRoute: typeof AppLogTaskIdRoute
+}
+
+const AppLogRouteRouteChildren: AppLogRouteRouteChildren = {
+  AppLogTaskIdRoute: AppLogTaskIdRoute,
+}
+
+const AppLogRouteRouteWithChildren = AppLogRouteRoute._addFileChildren(
+  AppLogRouteRouteChildren,
 )
 
 interface AppRouteChildren {
-  AppTasksRouteRoute: typeof AppTasksRouteRouteWithChildren
+  AppAssetsRouteRoute: typeof AppAssetsRouteRouteWithChildren
+  AppLogRouteRoute: typeof AppLogRouteRouteWithChildren
   AppConnectRoute: typeof AppConnectRoute
   AppCostsRoute: typeof AppCostsRoute
   AppModelsRoute: typeof AppModelsRoute
   AppIndexRoute: typeof AppIndexRoute
   AppSkillsSkillNameRoute: typeof AppSkillsSkillNameRoute
+  AppSkillsIndexRoute: typeof AppSkillsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
-  AppTasksRouteRoute: AppTasksRouteRouteWithChildren,
+  AppAssetsRouteRoute: AppAssetsRouteRouteWithChildren,
+  AppLogRouteRoute: AppLogRouteRouteWithChildren,
   AppConnectRoute: AppConnectRoute,
   AppCostsRoute: AppCostsRoute,
   AppModelsRoute: AppModelsRoute,
   AppIndexRoute: AppIndexRoute,
   AppSkillsSkillNameRoute: AppSkillsSkillNameRoute,
+  AppSkillsIndexRoute: AppSkillsIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

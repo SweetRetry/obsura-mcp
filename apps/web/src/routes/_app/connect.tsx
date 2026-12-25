@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router"
+import { createFileRoute, useRouter } from "@tanstack/react-router"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,7 +35,7 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs"
-import { ArrowUpRightIcon, BookOpenIcon, TerminalIcon } from "lucide-react"
+import { TerminalIcon } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 
@@ -59,7 +59,7 @@ export const Route = createFileRoute("/_app/connect")({
 })
 
 function Connect() {
-  const { mcpUrl, tools, skills, clients, autoApproveUsd } = Route.useLoaderData()
+  const { mcpUrl, tools, clients, autoApproveUsd } = Route.useLoaderData()
   const cliCommand = `claude mcp add --transport http --scope user obsura ${mcpUrl}`
   const jsonConfig = JSON.stringify(
     { mcpServers: { obsura: { type: "http", url: mcpUrl } } },
@@ -183,62 +183,28 @@ function Connect() {
           </CardContent>
         </Card>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm font-medium">Tools</CardTitle>
-            </CardHeader>
-            <CardContent className="px-0 pb-0">
-              <ul className="divide-y divide-border/60">
-                {tools.map((tool) => (
-                  <li key={tool.name} className="flex flex-col gap-1 px-5 py-3">
-                    <div className="flex items-center gap-2">
-                      <TerminalIcon
-                        className="size-3.5 text-subtle-foreground"
-                        aria-hidden="true"
-                      />
-                      <code className="font-mono text-xs font-medium text-foreground">
-                        {tool.name}
-                      </code>
-                    </div>
-                    <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                      {tool.description}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
-
-          <Card className="h-fit">
-            <CardHeader>
-              <CardTitle className="text-sm font-medium">Skills</CardTitle>
-            </CardHeader>
-            <CardContent className="px-0 pb-0">
-              <ul className="divide-y divide-border/60">
-                {skills.map((skill) => (
-                  <li key={skill.name}>
-                    <Link
-                      to="/skills/$skillName"
-                      params={{ skillName: skill.name }}
-                      title={skill.description}
-                      className="group flex items-center justify-between gap-2 px-5 py-3 text-sm text-foreground transition-colors hover:bg-surface-2/45"
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <BookOpenIcon
-                          className="size-3.5 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                        <span>{skill.name}</span>
-                      </span>
-                      <ArrowUpRightIcon className="size-3.5 text-subtle-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
-        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-medium">Tools</CardTitle>
+          </CardHeader>
+          <CardContent className="px-0 pb-0">
+            <ul className="divide-y divide-border/60">
+              {tools.map((tool) => (
+                <li key={tool.name} className="flex flex-col gap-1 px-5 py-3">
+                  <div className="flex items-center gap-2">
+                    <TerminalIcon className="size-3.5 text-subtle-foreground" aria-hidden="true" />
+                    <code className="font-mono text-xs font-medium text-foreground">
+                      {tool.name}
+                    </code>
+                  </div>
+                  <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                    {tool.description}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       </PageShell>
     </>
   )

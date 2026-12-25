@@ -5,32 +5,30 @@ import { Spinner } from "@workspace/ui/components/spinner"
 import { controlsOf, modelOf } from "@workspace/model-providers"
 import {
   CircleAlertIcon,
-  DownloadIcon,
   FileQuestionIcon,
   FileTextIcon,
   MusicIcon,
   RefreshCwIcon,
 } from "lucide-react"
-import { motion } from "motion/react"
-import { type ReactNode, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
-import { ModelLabel } from "@/components/app/model-label"
 import { CopyButton } from "@/components/app/copy-button"
 import { DecisionAnswers } from "@/components/app/decision-answers"
+import { Facts, PromptFact, Row } from "@/components/app/facts"
 import { LocalTime } from "@/components/app/local-time"
-import { Markdown } from "@/components/app/markdown"
 import { MediaPreview } from "@/components/app/media-preview"
-import { useTaskList } from "@/components/app/task-list-context"
+import { ModelLabel } from "@/components/app/model-label"
+import { OutputCaption, OutputNotes, OutputPlayer } from "@/components/app/output-view"
 import { TaskState } from "@/components/app/task-state"
-import { isOpen } from "@/lib/task-states"
+import { Viewer } from "@/components/app/viewer"
 import { FitFrame } from "@/components/ui/fit-frame"
-import { FullScreenView } from "@/components/ui/full-screen-view"
 import { GenerationOverlay } from "@/components/ui/generation-overlay"
-import { EASE, MODAL_SPRING } from "@/lib/ease"
 import { modelName, runs, usd } from "@/lib/format"
+import { mediaOf } from "@/lib/output-media"
+import { isOpen } from "@/lib/task-states"
 import { taskDetail } from "@/server/tasks.functions"
 
-export const Route = createFileRoute("/_app/tasks/$taskId")({
+export const Route = createFileRoute("/_app/log/$taskId")({
   staleTime: 30_000,
   loader: async ({ params }) => {
     const detail = await taskDetail({ data: { id: params.taskId } })
@@ -56,60 +54,21 @@ function TaskView() {
   const { task } = Route.useLoaderData()
   const navigate = Route.useNavigate()
   const router = useRouter()
-  const { taskIds, readOrigin } = useTaskList()
-  const [origin] = useState(readOrigin)
-  const [direction, setDirection] = useState<-1 | 0 | 1>(0)
-  const index = taskIds.indexOf(task.id)
-  const prevId = index > 0 ? taskIds[index - 1] : undefined
-  const nextId = index >= 0 && index < taskIds.length - 1 ? taskIds[index + 1] : undefined
-
-  useEffect(() => {
-    for (const neighbor of [nextId, prevId]) {
-      if (!neighbor) continue
-      void router
-        .preloadRoute({ to: "/tasks/$taskId", params: { taskId: neighbor }, search: true })
-        .catch(() => {})
-    }
-  }, [nextId, prevId, router])
-
-  const goTo = (id: string, dir: -1 | 1) => {
-    setDirection(dir)
-    void navigate({ to: "/tasks/$taskId", params: { taskId: id }, search: true, replace: true })
-  }
+  const entry = (taskId: string) =>
+    ({ to: "/log/$taskId", params: { taskId }, search: true }) as const
 
   return (
-    <FullScreenView
+    <Viewer
+      id={task.id}
       title={modelName(task.model)}
       meta={<TaskState state={task.state} />}
-      origin={origin}
-      positionLabel={
-        index >= 0 && taskIds.length > 1 ? `${index + 1} / ${taskIds.length}` : undefined
-      }
-      onPrev={prevId ? () => goTo(prevId, -1) : undefined}
-      onNext={nextId ? () => goTo(nextId, 1) : undefined}
-      aside={
-        <motion.div
-          key={task.id}
-          className="flex flex-col gap-6"
-          initial={direction === 0 ? false : { opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.18, ease: EASE }}
-        >
-          <TaskFacts />
-        </motion.div>
-      }
-      onClosed={() => void navigate({ to: "/tasks", search: true })}
+      aside={<TaskFacts />}
+      onPreload={(id) => router.preloadRoute(entry(id))}
+      onGo={(id) => void navigate({ ...entry(id), replace: true })}
+      onClosed={() => void navigate({ to: "/log", search: true })}
     >
-      <motion.div
-        key={task.id}
-        className="flex h-full flex-col"
-        initial={direction === 0 ? false : { opacity: 0, x: direction * 24 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={MODAL_SPRING}
-      >
-        <TaskOutputs />
-      </motion.div>
-    </FullScreenView>
+      <TaskOutputs />
+    </Viewer>
   )
 }
 
@@ -130,7 +89,7 @@ function TaskOutputs() {
     output.text ? [{ index, text: output.text }] : []
   )
   const gallery = task.outputs
-    .filter((output) => !output.mime.startsWith("video/") && !output.mime.startsWith("audio/"))
+    .filter((output) => !["video", "audio"].includes(mediaOf(output.mime) ?? ""))
     .map((output) => ({ url: output.url, mime: output.mime, alt: task.prompt }))
 
   useEffect(() => {
@@ -168,7 +127,6 @@ function TaskOutputs() {
           } ${columnsOf(tiles)}`}
         >
           {Array.from({ length: tiles }, (_, index) => task.outputs[index]).map((output, index) => {
-            const downloadLabel = tiles > 1 ? `Download output ${index + 1}` : "Download"
             const ratio =
               output?.width && output.height ? output.width / output.height : RATIO[task.modality]
             return (
@@ -177,27 +135,7 @@ function TaskOutputs() {
                 ratio={ratio}
                 caption={
                   output && (
-                    <>
-                      <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                        {output.width && output.height ? `${output.width}×${output.height}` : null}
-                        {output.durationMs ? ` ${(output.durationMs / 1000).toFixed(1)}s` : null}
-                      </span>
-                      <CopyButton
-                        text={output.url}
-                        label={tiles > 1 ? `Copy link to output ${index + 1}` : "Copy link"}
-                      />
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={downloadLabel}
-                        render={
-                          <a href={`${output.url}?download`} download aria-label={downloadLabel} />
-                        }
-                        nativeButton={false}
-                      >
-                        <DownloadIcon />
-                      </Button>
-                    </>
+                    <OutputCaption output={output} position={tiles > 1 ? index + 1 : undefined} />
                   )
                 }
               >
@@ -207,29 +145,13 @@ function TaskOutputs() {
                   mediaSrc={output?.url}
                   prompt={task.prompt}
                 >
-                  {!output ? null : output.mime.startsWith("video/") ? (
-                    <video src={output.url} controls className="size-full rounded-lg bg-background">
-                      <track kind="captions" />
-                    </video>
-                  ) : output.mime.startsWith("audio/") ? (
-                    <div className="flex size-full items-center rounded-lg border border-border/70 bg-card px-4">
-                      <audio src={output.url} controls className="w-full">
-                        <track kind="captions" />
-                      </audio>
-                    </div>
-                  ) : (
-                    <MediaPreview
-                      media={gallery}
-                      index={gallery.findIndex((item) => item.url === output.url)}
-                    >
-                      <img
-                        src={output.url}
-                        alt={task.prompt}
-                        decoding="async"
-                        fetchPriority={index === 0 ? "high" : undefined}
-                        className="size-full rounded-lg object-contain"
-                      />
-                    </MediaPreview>
+                  {output && (
+                    <OutputPlayer
+                      output={output}
+                      alt={task.prompt}
+                      gallery={gallery}
+                      priority={index === 0}
+                    />
                   )}
                 </GenerationOverlay>
               </FitFrame>
@@ -241,21 +163,11 @@ function TaskOutputs() {
       {notes.length > 0 && (
         <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           {notes.map((note) => (
-            <section
+            <OutputNotes
               key={note.index}
-              className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card p-5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs font-medium text-muted-foreground">
-                  {notes.length > 1 ? `Output ${note.index + 1} notes` : "Output notes"}
-                </h2>
-                <CopyButton
-                  text={note.text}
-                  label={notes.length > 1 ? `Copy output ${note.index + 1} notes` : "Copy notes"}
-                />
-              </div>
-              <Markdown text={note.text} />
-            </section>
+              text={note.text}
+              position={notes.length > 1 ? note.index + 1 : undefined}
+            />
           ))}
         </div>
       )}
@@ -288,19 +200,7 @@ function TaskFacts() {
 
   return (
     <>
-      {task.prompt && (
-        <section className="flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-medium text-muted-foreground">Prompt</h2>
-            <CopyButton text={task.prompt} label="Copy prompt" />
-          </div>
-          <div className="rounded-lg border border-border/70 bg-background/60 p-3">
-            <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground">
-              {task.prompt}
-            </p>
-          </div>
-        </section>
-      )}
+      <PromptFact prompt={task.prompt} />
 
       {task.references.length > 0 && (
         <section className="flex flex-col gap-2.5">
@@ -314,7 +214,7 @@ function TaskFacts() {
                 </span>
                 {sources[reference.url] && (
                   <Link
-                    to="/tasks/$taskId"
+                    to="/log/$taskId"
                     params={{ taskId: sources[reference.url]! }}
                     search
                     className="text-xs text-primary hover:underline"
@@ -445,25 +345,5 @@ function ReferenceMedia({ url, mime }: { url: string; mime: string }) {
         onError={() => setGone(true)}
       />
     </MediaPreview>
-  )
-}
-
-function Facts({ title, children }: { title?: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-2.5 border-t border-border/60 pt-4">
-      {title && <h2 className="text-xs font-medium text-muted-foreground">{title}</h2>}
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-xs">{children}</dl>
-    </section>
-  )
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 truncate text-right font-medium text-foreground tabular-nums">
-        {children}
-      </dd>
-    </>
   )
 }

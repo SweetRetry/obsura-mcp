@@ -623,10 +623,15 @@ function Details({
       <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-4">
         <Button
           size="sm"
-          render={<Link to="/tasks" search={{ model: model.id }} />}
+          render={
+            <Link
+              to={model.modality === "decision" ? "/log" : "/assets"}
+              search={{ model: model.id }}
+            />
+          }
           nativeButton={false}
         >
-          View generations
+          {model.modality === "decision" ? "View in log" : "View assets"}
           <ArrowUpRightIcon data-icon="inline-end" />
         </Button>
         {model.skill && (

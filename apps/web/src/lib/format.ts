@@ -37,6 +37,9 @@ export const dateTime = (iso: string, timeZone?: string) =>
 
 export const runs = (n: number) => `${n} ${n === 1 ? "run" : "runs"}`
 
+export const fileSize = (bytes: number) =>
+  bytes < 1_000_000 ? `${Math.ceil(bytes / 1000)} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`
+
 export const modelName = (id: string) => modelOf(id)?.name ?? id
 
 export const titleOf = (task: { prompt: string; questions: Questions | null }) =>

@@ -13,15 +13,25 @@ import {
   useSidebar,
 } from "@workspace/ui/components/sidebar"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui/components/tooltip"
-import { BoxesIcon, ImagesIcon, LayoutDashboardIcon, LogOutIcon, PlugIcon } from "lucide-react"
+import {
+  BookOpenIcon,
+  BoxesIcon,
+  ImagesIcon,
+  LayoutDashboardIcon,
+  LogOutIcon,
+  PlugIcon,
+  ScrollTextIcon,
+} from "lucide-react"
 
 import { Logo } from "@/components/app/logo"
 import { authClient } from "@/lib/auth-client"
 
 const NAV_ITEMS = [
   { to: "/", label: "Overview", icon: LayoutDashboardIcon, exact: true },
-  { to: "/tasks", label: "Tasks", icon: ImagesIcon, exact: false },
+  { to: "/assets", label: "Assets", icon: ImagesIcon, exact: false },
+  { to: "/log", label: "Log", icon: ScrollTextIcon, exact: false },
   { to: "/models", label: "Models", icon: BoxesIcon, exact: false },
+  { to: "/skills", label: "Skills", icon: BookOpenIcon, exact: false },
   { to: "/connect", label: "Connect", icon: PlugIcon, exact: false },
 ] as const
 

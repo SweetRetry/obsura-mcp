@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 
-import type { LaunchOrigin } from "@/components/app/task-list-context"
+import type { LaunchOrigin } from "@/components/app/viewer-context"
 import { EASE, MODAL_SPRING } from "@/lib/ease"
 
 const BACKDROP_TRANSITION = { duration: 0.2, ease: EASE }
@@ -133,7 +133,7 @@ export function FullScreenView({
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label="Previous generation"
+                      aria-label="Previous"
                       disabled={!onPrev}
                       onClick={onPrev}
                     >
@@ -142,7 +142,7 @@ export function FullScreenView({
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label="Next generation"
+                      aria-label="Next"
                       disabled={!onNext}
                       onClick={onNext}
                     >

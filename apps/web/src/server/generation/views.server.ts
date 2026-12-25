@@ -1,42 +1,26 @@
 import { generationTask } from "@db/schema"
-import type { Layer } from "@workspace/model-providers"
 import { and, count, db, desc, eq, gte, lt, or, sql, sum } from "void/db"
 
-import { answersOf, outputUrl } from "./runs.server"
+import type { OutputMedia } from "@/lib/output-media"
+
+import { answersOf, filesOf, outputUrl, type Stored } from "./runs.server"
 import type { TaskRow } from "./tasks.server"
 
 export const COST_BASIS =
   "Catalog list prices; CNY converted at the pinned rate. Not a provider invoice."
 
+const outputView = (file: Stored) => ({
+  url: outputUrl(file),
+  mime: file.mime,
+  bytes: file.bytes,
+  width: file.width,
+  height: file.height,
+  durationMs: file.durationMs,
+  layer: file.layer,
+  ...(file.text && { text: file.text }),
+})
+
 export function taskView(task: TaskRow) {
-  let pendingRuns = 0
-  const outputs: {
-    url: string
-    mime: string
-    bytes: number
-    width?: number
-    height?: number
-    durationMs?: number
-    layer?: Layer
-    text?: string
-  }[] = []
-  for (const run of task.runStates) {
-    if ("pending" in run) pendingRuns += 1
-    if ("stored" in run) {
-      for (const file of run.stored) {
-        outputs.push({
-          url: outputUrl(file),
-          mime: file.mime,
-          bytes: file.bytes,
-          width: file.width,
-          height: file.height,
-          durationMs: file.durationMs,
-          layer: file.layer,
-          ...(file.text && { text: file.text }),
-        })
-      }
-    }
-  }
   return {
     id: task.id,
     state: task.state,
@@ -47,8 +31,8 @@ export function taskView(task: TaskRow) {
     references: task.references,
     questions: task.questions,
     runs: task.runs,
-    pendingRuns,
-    outputs,
+    pendingRuns: task.runStates.filter((run) => "pending" in run).length,
+    outputs: filesOf(task.runStates).map(outputView),
     answers: answersOf(task.runStates),
     failure: task.failure,
     quoteUsd: task.quoteUsd,
@@ -102,12 +86,77 @@ export const listTasks = (userId: string, filter: TaskFilter) =>
     .select()
     .from(generationTask)
     .where(matching(userId, filter))
-    .orderBy(desc(generationTask.createdAt))
+    .orderBy(desc(generationTask.createdAt), generationTask.id)
     .limit(Math.min(filter.limit ?? 20, 200))
     .offset(filter.offset ?? 0)
 
 export const countTasks = (userId: string, filter: TaskFilter) =>
   db.select({ n: count() }).from(generationTask).where(matching(userId, filter))
+
+export type OutputFilter = Omit<TaskFilter, "state"> & {
+  id?: string
+  media?: OutputMedia
+}
+
+const eachRun = sql`json_each(${generationTask.runStates}) as each_run`
+const eachFile = sql`json_each(each_run.value, '$.stored') as each_file`
+const storedFile = sql`each_file.value`.mapWith((json: string) => JSON.parse(json) as Stored)
+
+const matchingOutputs = (userId: string, { id, media, ...filter }: OutputFilter) =>
+  and(
+    matching(userId, filter),
+    id ? sql`each_file.value ->> '$.id' = ${id}` : undefined,
+    media ? sql`each_file.value ->> '$.mime' like ${`${media}/%`}` : undefined
+  )
+
+export const listOutputs = (userId: string, filter: OutputFilter) =>
+  db
+    .select({
+      taskId: generationTask.id,
+      model: generationTask.model,
+      prompt: generationTask.prompt,
+      createdAt: generationTask.createdAt,
+      file: storedFile.as("file"),
+    })
+    .from(generationTask)
+    .innerJoin(eachRun, sql`true`)
+    .innerJoin(eachFile, sql`true`)
+    .where(matchingOutputs(userId, filter))
+    .orderBy(
+      desc(generationTask.createdAt),
+      generationTask.id,
+      sql`each_run.key`,
+      sql`each_file.key`
+    )
+    .limit(filter.limit ?? 1)
+    .offset(filter.offset ?? 0)
+
+export const countOutputs = (userId: string, filter: OutputFilter) =>
+  db
+    .select({ n: count() })
+    .from(generationTask)
+    .innerJoin(eachRun, sql`true`)
+    .innerJoin(eachFile, sql`true`)
+    .where(matchingOutputs(userId, filter))
+
+export const modelsDeliveredQuery = (userId: string) =>
+  db
+    .selectDistinct({ model: generationTask.model })
+    .from(generationTask)
+    .innerJoin(eachRun, sql`true`)
+    .innerJoin(eachFile, sql`true`)
+    .where(eq(generationTask.userId, userId))
+
+export const assetView = ({
+  file,
+  createdAt,
+  ...task
+}: Awaited<ReturnType<typeof listOutputs>>[number]) => ({
+  id: file.id,
+  ...task,
+  createdAt: createdAt.toISOString(),
+  output: outputView(file),
+})
 
 const day = sql<string>`strftime('%Y-%m-%d', ${generationTask.createdAt} / 1000, 'unixepoch')`
 const hour = sql<string>`strftime('%Y-%m-%dT%H:00:00Z', ${generationTask.createdAt} / 1000, 'unixepoch')`

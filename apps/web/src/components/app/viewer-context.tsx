@@ -2,29 +2,23 @@ import { createContext, type ReactNode, useCallback, useContext, useRef } from "
 
 export type LaunchOrigin = { dx: number; dy: number }
 
-type TaskListContextValue = {
-  taskIds: string[]
+type ViewerContextValue = {
+  ids: string[]
   captureOrigin: (element: HTMLElement | null) => void
   readOrigin: () => LaunchOrigin
 }
 
 const ZERO: LaunchOrigin = { dx: 0, dy: 0 }
 
-const TaskListContext = createContext<TaskListContextValue>({
-  taskIds: [],
+const ViewerContext = createContext<ViewerContextValue>({
+  ids: [],
   captureOrigin: () => {},
   readOrigin: () => ZERO,
 })
 
 const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value))
 
-export function TaskListProvider({
-  taskIds,
-  children,
-}: {
-  taskIds: string[]
-  children: ReactNode
-}) {
+export function ViewerProvider({ ids, children }: { ids: string[]; children: ReactNode }) {
   const origin = useRef<LaunchOrigin>(ZERO)
 
   const captureOrigin = useCallback((element: HTMLElement | null) => {
@@ -44,12 +38,12 @@ export function TaskListProvider({
   const readOrigin = useCallback(() => origin.current, [])
 
   return (
-    <TaskListContext.Provider value={{ taskIds, captureOrigin, readOrigin }}>
+    <ViewerContext.Provider value={{ ids, captureOrigin, readOrigin }}>
       {children}
-    </TaskListContext.Provider>
+    </ViewerContext.Provider>
   )
 }
 
-export function useTaskList() {
-  return useContext(TaskListContext)
+export function useViewer() {
+  return useContext(ViewerContext)
 }

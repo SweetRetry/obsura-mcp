@@ -7,7 +7,7 @@ import { type Facts, factsOf, mimeOf } from "./facts"
 import { boundedBytes, type Sink } from "./json-stream"
 import type { Sent } from "./provider.server"
 
-type Stored = StoredFile & { layer?: Layer; text?: string; session?: string }
+export type Stored = StoredFile & { layer?: Layer; text?: string; session?: string }
 
 export type Run =
   | { pending: string; undelivered?: string }

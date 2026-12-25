@@ -2,16 +2,9 @@ import { FilmIcon, ImageIcon, ImageOffIcon, ListChecksIcon, MusicIcon } from "lu
 import { useState } from "react"
 
 import { GenerationOverlay } from "@/components/ui/generation-overlay"
+import { thumbSrc } from "@/lib/output-media"
 
 type Output = { url: string; mime: string }
-
-const OUTPUT_FILE = /\/([0-9a-f]{32}\.[a-z0-9]+)$/i
-
-function thumbSrc(url: string, width: 160 | 480) {
-  const path = url.split(/[?#]/)[0] ?? url
-  const match = OUTPUT_FILE.exec(path)
-  return match ? `/f/${match[1]}?w=${width}` : url
-}
 
 export function Thumb({
   id,
@@ -20,9 +13,6 @@ export function Thumb({
   pending,
   answered = false,
   className = "",
-  zoomOnHover = false,
-  thumbWidth = 480,
-  eager = false,
 }: {
   id: string
   prompt: string
@@ -30,9 +20,6 @@ export function Thumb({
   pending: boolean
   answered?: boolean
   className?: string
-  zoomOnHover?: boolean
-  thumbWidth?: 160 | 480
-  eager?: boolean
 }) {
   const [unshown, setUnshown] = useState(false)
   const first = outputs[0]
@@ -63,14 +50,11 @@ export function Thumb({
     >
       {isImage && first && !unshown ? (
         <img
-          src={thumbSrc(first.url, thumbWidth)}
+          src={thumbSrc(first.url, 160)}
           alt={prompt}
-          loading={eager ? "eager" : "lazy"}
           decoding="async"
           onError={() => setUnshown(true)}
-          className={`size-full object-cover ${
-            zoomOnHover ? "transition-transform duration-300 group-hover:scale-105" : ""
-          }`}
+          className="size-full object-cover"
         />
       ) : (
         <Icon className="size-1/3 max-w-7" aria-hidden="true" />

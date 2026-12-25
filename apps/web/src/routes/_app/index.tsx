@@ -144,7 +144,7 @@ function ConsoleOverview() {
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-sm font-medium">Recent</CardTitle>
               <Link
-                to="/tasks"
+                to="/log"
                 className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
               >
                 <span>View all</span>
@@ -170,7 +170,7 @@ function ConsoleOverview() {
                   {recent.map((task) => (
                     <li key={task.id}>
                       <Link
-                        to="/tasks/$taskId"
+                        to="/log/$taskId"
                         params={{ taskId: task.id }}
                         className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-surface-2/45"
                       >
@@ -180,8 +180,6 @@ function ConsoleOverview() {
                           outputs={task.outputs}
                           pending={isOpen(task.state)}
                           answered={task.answers !== null}
-                          thumbWidth={160}
-                          eager
                           className="size-10 shrink-0"
                         />
                         <div className="min-w-0 flex-1">
@@ -302,7 +300,7 @@ function ConsoleOverview() {
                       <TableRow key={row.model} className="group relative">
                         <TableCell className="pl-5">
                           <Link
-                            to="/tasks"
+                            to="/log"
                             search={{ model: row.model }}
                             className="inline-flex items-center gap-2.5 font-medium text-foreground outline-none after:absolute after:inset-0 focus-visible:underline"
                           >
