@@ -1,3 +1,8 @@
+---
+name: midjourney-9
+description: How to prompt Midjourney V9 and which parameters it takes or refuses. Use before running Midjourney V9, or to choose between it and Niji 8.
+---
+
 # Midjourney V9 prompt guide
 
 Checked 2026-12-16 against the official Midjourney docs and on the live channel. Follow this guide over what you remember about Midjourney: parameters from older versions fail or misbehave on V9.

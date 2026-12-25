@@ -1,3 +1,8 @@
+---
+name: seedance-2-5
+description: How to prompt Seedance 2.5 video, reference its assets and edit clips. Use before running Seedance 2.5 or 2.5 Flash, or their Edit entries.
+---
+
 # Seedance 2.5 prompt guide
 
 Checked 2026-12-03 against the Volcengine Ark docs and this server's catalog. Covers `Seedance 2.5`, `Seedance 2.5 Edit`, `Seedance 2.5 Flash` and `Seedance 2.5 Flash Edit`.

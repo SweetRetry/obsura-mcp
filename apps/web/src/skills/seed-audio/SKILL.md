@@ -1,3 +1,8 @@
+---
+name: seed-audio
+description: How to write a Seed Audio 1.5 script that mixes speech, sound effects and music. Use before running Seed Audio 1.5.
+---
+
 # Seed Audio 1.5 prompt guide
 
 Checked 2026-12-03 against the official Volcengine Ark docs. One run returns one MP3 of up to 6 minutes that mixes speech, sound effects and background music.

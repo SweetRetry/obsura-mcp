@@ -1,3 +1,8 @@
+---
+name: lyria-4
+description: How to prompt Lyria 4 music, with audio references and multi-turn edits. Use before running Lyria 4.
+---
+
 # Lyria 4 prompt guide
 
 Checked 2026-12-16 against the Gemini API music generation docs and live calls through Google AI Studio. One run produces a 48 kHz stereo track (45 seconds to 5 minutes) plus a Markdown song plan and lyrics on the output's `text` field.

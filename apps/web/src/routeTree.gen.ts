@@ -21,10 +21,9 @@ import { Route as AppModelsRouteImport } from './routes/_app/models'
 import { Route as AppTasksRouteRouteImport } from './routes/_app/tasks/route'
 import { Route as DevSignInRouteImport } from './routes/dev/sign-in'
 import { Route as FFileRouteImport } from './routes/f/$file'
-import { Route as AppGuidesGuideIdRouteImport } from './routes/_app/guides.$guideId'
+import { Route as AppSkillsSkillNameRouteImport } from './routes/_app/skills.$skillName'
 import { Route as AppTasksTaskIdRouteImport } from './routes/_app/tasks/$taskId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
-import { Route as AppModelsModelIdGuideRouteImport } from './routes/_app/models_.$modelId.guide'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -85,9 +84,9 @@ const FFileRoute = FFileRouteImport.update({
   path: '/f/$file',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppGuidesGuideIdRoute = AppGuidesGuideIdRouteImport.update({
-  id: '/guides/$guideId',
-  path: '/guides/$guideId',
+const AppSkillsSkillNameRoute = AppSkillsSkillNameRouteImport.update({
+  id: '/skills/$skillName',
+  path: '/skills/$skillName',
   getParentRoute: () => AppRoute,
 } as any)
 const AppTasksTaskIdRoute = AppTasksTaskIdRouteImport.update({
@@ -99,11 +98,6 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
-} as any)
-const AppModelsModelIdGuideRoute = AppModelsModelIdGuideRouteImport.update({
-  id: '/models_/$modelId/guide',
-  path: '/models/$modelId/guide',
-  getParentRoute: () => AppRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -118,10 +112,9 @@ export interface FileRoutesByFullPath {
   '/models': typeof AppModelsRoute
   '/dev/sign-in': typeof DevSignInRoute
   '/f/$file': typeof FFileRoute
-  '/guides/$guideId': typeof AppGuidesGuideIdRoute
+  '/skills/$skillName': typeof AppSkillsSkillNameRoute
   '/tasks/$taskId': typeof AppTasksTaskIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/models/$modelId/guide': typeof AppModelsModelIdGuideRoute
 }
 export interface FileRoutesByTo {
   '/consent': typeof ConsentRoute
@@ -135,10 +128,9 @@ export interface FileRoutesByTo {
   '/dev/sign-in': typeof DevSignInRoute
   '/f/$file': typeof FFileRoute
   '/': typeof AppIndexRoute
-  '/guides/$guideId': typeof AppGuidesGuideIdRoute
+  '/skills/$skillName': typeof AppSkillsSkillNameRoute
   '/tasks/$taskId': typeof AppTasksTaskIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/models/$modelId/guide': typeof AppModelsModelIdGuideRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -154,10 +146,9 @@ export interface FileRoutesById {
   '/dev/sign-in': typeof DevSignInRoute
   '/f/$file': typeof FFileRoute
   '/_app/': typeof AppIndexRoute
-  '/_app/guides/$guideId': typeof AppGuidesGuideIdRoute
+  '/_app/skills/$skillName': typeof AppSkillsSkillNameRoute
   '/_app/tasks/$taskId': typeof AppTasksTaskIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/_app/models_/$modelId/guide': typeof AppModelsModelIdGuideRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -173,10 +164,9 @@ export interface FileRouteTypes {
     | '/models'
     | '/dev/sign-in'
     | '/f/$file'
-    | '/guides/$guideId'
+    | '/skills/$skillName'
     | '/tasks/$taskId'
     | '/api/auth/$'
-    | '/models/$modelId/guide'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/consent'
@@ -190,10 +180,9 @@ export interface FileRouteTypes {
     | '/dev/sign-in'
     | '/f/$file'
     | '/'
-    | '/guides/$guideId'
+    | '/skills/$skillName'
     | '/tasks/$taskId'
     | '/api/auth/$'
-    | '/models/$modelId/guide'
   id:
     | '__root__'
     | '/_app'
@@ -208,10 +197,9 @@ export interface FileRouteTypes {
     | '/dev/sign-in'
     | '/f/$file'
     | '/_app/'
-    | '/_app/guides/$guideId'
+    | '/_app/skills/$skillName'
     | '/_app/tasks/$taskId'
     | '/api/auth/$'
-    | '/_app/models_/$modelId/guide'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -311,11 +299,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FFileRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/guides/$guideId': {
-      id: '/_app/guides/$guideId'
-      path: '/guides/$guideId'
-      fullPath: '/guides/$guideId'
-      preLoaderRoute: typeof AppGuidesGuideIdRouteImport
+    '/_app/skills/$skillName': {
+      id: '/_app/skills/$skillName'
+      path: '/skills/$skillName'
+      fullPath: '/skills/$skillName'
+      preLoaderRoute: typeof AppSkillsSkillNameRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/tasks/$taskId': {
@@ -331,13 +319,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/auth/$'
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/_app/models_/$modelId/guide': {
-      id: '/_app/models_/$modelId/guide'
-      path: '/models/$modelId/guide'
-      fullPath: '/models/$modelId/guide'
-      preLoaderRoute: typeof AppModelsModelIdGuideRouteImport
-      parentRoute: typeof AppRoute
     }
   }
 }
@@ -360,8 +341,7 @@ interface AppRouteChildren {
   AppCostsRoute: typeof AppCostsRoute
   AppModelsRoute: typeof AppModelsRoute
   AppIndexRoute: typeof AppIndexRoute
-  AppGuidesGuideIdRoute: typeof AppGuidesGuideIdRoute
-  AppModelsModelIdGuideRoute: typeof AppModelsModelIdGuideRoute
+  AppSkillsSkillNameRoute: typeof AppSkillsSkillNameRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -370,8 +350,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCostsRoute: AppCostsRoute,
   AppModelsRoute: AppModelsRoute,
   AppIndexRoute: AppIndexRoute,
-  AppGuidesGuideIdRoute: AppGuidesGuideIdRoute,
-  AppModelsModelIdGuideRoute: AppModelsModelIdGuideRoute,
+  AppSkillsSkillNameRoute: AppSkillsSkillNameRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

@@ -3,12 +3,6 @@ import { ASPECT_RATIOS, type ParamSpec, type Quality, ratioOf } from "../lib/par
 import type { Pricing, Rate, Rates } from "../lib/price"
 import { outputTokens } from "../lib/gpt-image"
 import type { Provider } from "../lib/provider"
-import happywanGuide from "../guides/happywan.md?raw"
-import kling45Guide from "../guides/kling-4-5.md?raw"
-import midjourney9Guide from "../guides/midjourney-9.md?raw"
-import minimaxH3Guide from "../guides/minimax-h3.md?raw"
-import niji8Guide from "../guides/niji-8.md?raw"
-import sunoGuide from "../guides/suno.md?raw"
 
 export const tuzi: Provider = {
   id: "tuzi",
@@ -42,7 +36,7 @@ const gptImage2Price: Pricing = {
   rates: { by: "quality", rates: { low: usd(0.006), medium: usd(0.053), high: usd(0.211) } },
 }
 
-const midjourneyModel = (id: string, name: string, flag: string, guide: string): Model => ({
+const midjourneyModel = (id: string, name: string, flag: string, skill: string): Model => ({
   id,
   apiModel: flag,
   provider: "tuzi",
@@ -53,7 +47,7 @@ const midjourneyModel = (id: string, name: string, flag: string, guide: string):
   capabilities: ["text-to-image", "multi-reference"],
   params: {},
   outputsPerRun: 4,
-  guide,
+  skill,
   price: { per: "call", rates: cny(0.15) },
 })
 
@@ -62,7 +56,7 @@ const kling45 = {
   maker: "kuaishou",
   modality: "video",
   api: "kling-video",
-  guide: kling45Guide,
+  skill: "kling-4-5",
 } as const
 
 const klingModels: Model[] = [
@@ -104,7 +98,7 @@ const happywan = {
   maker: "alibaba",
   modality: "video",
   api: "happywan-video",
-  guide: happywanGuide,
+  skill: "happywan",
   price: { per: "second", rates: happywanRates, inputVideoSecond: happywanRates },
 } as const
 
@@ -225,8 +219,8 @@ export const tuziModels: Model[] = [
     },
     price: gptImageOutputPrice("gpt-image-2.6"),
   },
-  midjourneyModel("midjourney-9", "Midjourney V9", "--v 9", midjourney9Guide),
-  midjourneyModel("niji-8", "Niji 8", "--niji 8", niji8Guide),
+  midjourneyModel("midjourney-9", "Midjourney V9", "--v 9", "midjourney-9"),
+  midjourneyModel("niji-8", "Niji 8", "--niji 8", "niji-8"),
   {
     id: "MiniMax-H3",
     provider: "tuzi",
@@ -245,7 +239,7 @@ export const tuziModels: Model[] = [
       rates: { by: "resolution", rates: { "768p": usd(0.08), "2K": usd(0.13) } },
     },
     framesAlone: true,
-    guide: minimaxH3Guide,
+    skill: "minimax-h3",
   },
   ...klingModels,
   ...happywanModels,
@@ -258,7 +252,7 @@ export const tuziModels: Model[] = [
     api: "suno-music",
     capabilities: ["text-to-audio"],
     params: {},
-    guide: sunoGuide,
+    skill: "suno",
     price: null,
   },
 ]

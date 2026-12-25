@@ -9,12 +9,14 @@ import { AUTO_APPROVE_CHOICES } from "./generation/approval"
 import { connectedClientsOf } from "./connect.server"
 import { endGrant, setAutoApprove } from "./generation/approval.server"
 import { toolsOf } from "./mcp.server"
+import { skillIndex } from "./skills.server"
 
 export const connection = createServerFn()
   .middleware([signedIn])
   .handler(async ({ context }) => ({
     mcpUrl: `${env.BETTER_AUTH_URL}/mcp`,
     tools: toolsOf(),
+    skills: await skillIndex(),
     ...(await connectedClientsOf(context.user.id)),
   }))
 

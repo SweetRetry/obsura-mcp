@@ -19,7 +19,7 @@
     "format:check": "vp fmt --check",
     "md:check": "markdownlint-cli2",
     "md:fix": "markdownlint-cli2 --fix",
-    "guides:check": "node scripts/guides-check.js",
+    "mcp-skills:check": "node scripts/mcp-skills-check.js",
     "zod:check": "node scripts/rules/zod-v4/check.js",
     "stream:check": "node scripts/rules/stream-media/check.js",
     "links:check": "node scripts/rules/doc-links/check.js",
@@ -30,7 +30,7 @@
     "skills:update": "node scripts/agent-skills.js --update",
     "rules:check": "pnpm zod:check && pnpm ui:check && pnpm skills:check && pnpm stream:check && pnpm links:check",
     "knip": "knip",
-    "verify": "pnpm format:check && pnpm md:check && pnpm guides:check && pnpm lint && pnpm rules:check && pnpm typecheck && pnpm test && pnpm build && pnpm bundle:check && pnpm knip"
+    "verify": "pnpm format:check && pnpm md:check && pnpm mcp-skills:check && pnpm lint && pnpm rules:check && pnpm typecheck && pnpm test && pnpm build && pnpm bundle:check && pnpm knip"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.4.0",

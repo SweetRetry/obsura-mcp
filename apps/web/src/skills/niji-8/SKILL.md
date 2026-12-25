@@ -1,3 +1,8 @@
+---
+name: niji-8
+description: How to prompt Niji 8 for anime, manga and Eastern illustration, and which parameters it takes or refuses. Use before running Niji 8.
+---
+
 # Niji 8 prompt guide
 
 Checked 2026-12-16 against the official Midjourney docs and on the live channel. Follow this guide over what you remember about Niji: parameters from older versions fail or misbehave on Niji 8.

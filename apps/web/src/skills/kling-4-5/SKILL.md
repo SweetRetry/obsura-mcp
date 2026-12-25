@@ -1,3 +1,8 @@
+---
+name: kling-4-5
+description: How to prompt Kling 4.5 Preview video, from a cheap draft to its final, with multi-shot scenes, dialogue and frames. Use before running Kling 4.5 Preview or Kling 4.5 Preview Final.
+---
+
 # Kling 4.5 Preview prompt guide
 
 Checked 2026-12-22 against Kling's 4.5 Preview page and API docs, the writing chapter of Kling's 4.0 handbook (Kling has published no 4.5 prompt guide), Tu-zi's 4.5 guide and this server's adapter. Generates 4 to 45 s clips with stereo dialogue, music and effects from text, a first frame, or a first and last frame.

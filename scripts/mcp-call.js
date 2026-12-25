@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client"
+import { SkillsClient } from "@modelcontextprotocol/client/ext/skills"
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const CACHE = join(repositoryRoot, "node_modules/.cache/obsura-mcp-call.json")
@@ -11,10 +12,12 @@ const REDIRECT_URI = "http://127.0.0.1/mcp-call/callback"
 
 const usage = `Usage: pnpm mcp:call <tool> [json arguments]
        pnpm mcp:call --tools
+       pnpm mcp:call --skills
 
 Calls a tool on the local Obsura (BETTER_AUTH_URL in apps/web/.env, or OBSURA_URL)
 through the same OAuth flow an MCP client uses, signed in as the first ADMIN_EMAILS
 address through /dev/sign-in. Start the app first with pnpm dev.
+--skills lists the MCP skills and reads each one, checked against its published digest.
 run bills the real provider.`
 
 function localUrl() {
@@ -174,6 +177,15 @@ try {
   if (name === "--tools") {
     const { tools } = await client.listTools()
     for (const tool of tools) console.log(`${tool.name}\t${tool.description?.split("\n")[0] ?? ""}`)
+  } else if (name === "--skills") {
+    const skillsClient = new SkillsClient(client)
+    const { skills } = await skillsClient.list()
+    for (const skill of skills) {
+      const { body } = await skillsClient.read(skill)
+      console.log(
+        `${skill.frontmatter.name}\t${body.length} characters\t${skill.frontmatter.description}`
+      )
+    }
   } else {
     const result = await client.callTool({ name, arguments: args ? JSON.parse(args) : {} })
     console.log(printed(result))

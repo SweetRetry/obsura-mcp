@@ -4,7 +4,8 @@ Obsura is a remote MCP server on Cloudflare, served at `https://obsura.sweetretr
 
 ## What it does
 
-- **MCP tools** at `/mcp` (Streamable HTTP): `list_models` (a compact index of the models that are on), `get_model` (model cards: each model's params as JSON Schema, reference rules, questions schema for decision models, price and guide; also MCP resources at `obsura://models/<model id>`; plus asset guides, such as `character-sheet`, that work with any image model), `run` (a batch of 1 to 6 tasks per call; a client that supports elicitation on protocol 2026-07-28 is sent one confirmation with every task's quote before anything is billed), `get_tasks` (a whole batch in one call), `list_tasks` (searchable log), `cost_report`. The tool list stays fixed as the catalog grows; see [docs/adr/0001-fixed-mcp-tool-surface.md](docs/adr/0001-fixed-mcp-tool-surface.md).
+- **MCP tools** at `/mcp` (Streamable HTTP): `list_models` (a compact index of the models that are on), `get_model` (model cards: each model's params as JSON Schema, reference rules, questions schema for decision models, price and the name of its skill; also MCP resources at `obsura://models/<model id>`), `run` (a batch of 1 to 6 tasks per call; a client that supports elicitation on protocol 2026-07-28 is sent one confirmation with every task's quote before anything is billed), `get_tasks` (a whole batch in one call), `list_tasks` (searchable log), `cost_report`. The tool list stays fixed as the catalog grows; see [docs/adr/0001-fixed-mcp-tool-surface.md](docs/adr/0001-fixed-mcp-tool-surface.md).
+- **MCP skills.** How to prompt each model, and workflows that work on any model, such as `character-sheet`, served through the [MCP Skills extension](https://modelcontextprotocol.io/extensions/skills/overview). In Claude Code they show up as `/obsura:<skill>`. To add one, add `apps/web/src/skills/<name>/SKILL.md`; see [docs/adr/0003-know-how-as-mcp-skills.md](docs/adr/0003-know-how-as-mcp-skills.md).
 - **Standard MCP auth.** OAuth 2.1 with PKCE, dynamic client registration and RFC 9728 discovery, served by Better Auth's `mcp()` plugin. Access tokens are JWTs bound to `/mcp`.
 - **Allowlisted admins.** Sign-in is Google only, and only the addresses in the `ADMIN_EMAILS` secret get an account or a session. Each admin sees its own tasks and costs.
 - **Tasks.** Each request is a row in D1 that moves queued → running → succeeded | partial | failed (`confirming` while a lost run may still deliver). A queue sends each task to its provider, and a cron advances open tasks every minute.
@@ -56,6 +57,7 @@ rsvg-convert -w 128 -h 128 --page-width 180 --page-height 180 --left 26 --top 26
 ```text
 apps/web/src/routes/mcp.ts                 MCP endpoint
 apps/web/src/server/mcp.server.ts          the tools
+apps/web/src/skills/                       MCP skills, one folder each
 apps/web/src/server/auth/                  Better Auth + MCP token check
 apps/web/src/server/generation/            provider calls, task state machine, pricing, views
 apps/web/queues/generations.ts             sends queued tasks to providers

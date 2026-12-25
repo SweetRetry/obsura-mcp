@@ -1,7 +1,7 @@
 import { modelOf, models, resolveInput } from "@workspace/model-providers"
 import { describe, expect, test } from "vite-plus/test"
 
-import { cardsOf, specOf, toJson } from "../src/server/model-cards"
+import { specOf, toJson } from "../src/server/model-cards"
 
 describe("model cards", () => {
   test("describe a model's inputs, runs and price from the catalog", () => {
@@ -11,6 +11,7 @@ describe("model cards", () => {
       modality: "image",
       capabilities: ["text-to-image", "image-edit", "multi-reference"],
       runUsd: 0.23 / 7,
+      skill: "seedream-5-5",
       prompt: "required",
       params: {
         type: "object",
@@ -89,17 +90,7 @@ describe("model cards", () => {
     )
   })
 
-  test("print a shared prompt guide once per call", () => {
-    const cards = cardsOf([
-      modelOf("doubao-seedance-2-5-260628")!,
-      modelOf("doubao-seedance-2-5-flash-261115")!,
-    ])
-    expect(cards[0]).toContain("# Seedance 2.5 prompt guide")
-    expect(cards[1]).not.toContain("# Seedance 2.5 prompt guide")
-    expect(cards[1]).toContain("Prompt guide: the same as Seedance 2.5 above.")
-  })
-
-  test("advertises Lyria 4 format, audio-only references, continue role and guide", () => {
+  test("advertises Lyria 4 format, audio-only references, continue role and skill", () => {
     const lyria = modelOf("lyria-4")!
     expect(specOf(lyria)).toEqual({
       id: "lyria-4",
@@ -107,6 +98,7 @@ describe("model cards", () => {
       modality: "audio",
       capabilities: ["text-to-audio", "reference-to-audio", "multi-turn"],
       runUsd: 0.1,
+      skill: "lyria-4",
       prompt: "required",
       params: {
         type: "object",
@@ -117,6 +109,5 @@ describe("model cards", () => {
       maxRuns: 4,
       price: "0.1 USD per run",
     })
-    expect(cardsOf([lyria])[0]).toContain("# Lyria 4 prompt guide")
   })
 })

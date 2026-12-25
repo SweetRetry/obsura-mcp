@@ -1,3 +1,8 @@
+---
+name: seedream-5-5
+description: How to prompt Seedream 5.5 images, with transparent PNG, multi-reference edits and layer decomposition. Use before running Seedream 5.5 or Seedream 5.5 Layers.
+---
+
 # Seedream 5.5 prompt guide
 
 Checked 2026-12-03 against the Volcengine Ark docs and this server's catalog. Covers `Seedream 5.5` and `Seedream 5.5 Layers`.

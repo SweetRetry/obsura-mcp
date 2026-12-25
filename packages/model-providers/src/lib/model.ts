@@ -85,7 +85,7 @@ export type Model = Entry &
     referenceMedia?: readonly ReferenceMedia[]
     referenceMimes?: readonly string[]
     outputsPerRun?: number
-    guide?: string
+    skill?: string
     framesAlone?: true
     mode?: Mode
   }

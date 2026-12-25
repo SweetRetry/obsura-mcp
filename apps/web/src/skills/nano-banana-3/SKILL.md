@@ -1,3 +1,8 @@
+---
+name: nano-banana-3
+description: How to prompt Nano Banana 3 images, covering text, references, masks, cutouts, transparent PNG, layers, SVG and upscaling. Use before running any Nano Banana 3 entry.
+---
+
 # Nano Banana 3 prompt guide
 
 Checked 2026-12-10 against the Gemini API image generation docs and live calls through Google AI Studio. Covers `Nano Banana 3`, `Nano Banana 3 Transparent`, `Nano Banana 3 Layers`, `Nano Banana 3 SVG` and `Nano Banana 3 Upscale`.

@@ -1,6 +1,11 @@
+---
+name: character-sheet
+description: Makes a character sheet, one wide image with a large main view plus front, side and back full-body views of the same person. Use for a reusable character asset, a turnaround or three-view sheet (人物设定图, 三视图), or a reference that keeps a character consistent, on any image model.
+---
+
 # Character sheet guide
 
-For a reusable character asset: one wide image that holds a large main view and three full-body views (front, side, back) of the same person. It works on any image model. Where the model's own guide differs on syntax or params, follow the model's guide.
+For a reusable character asset: one wide image that holds a large main view and three full-body views (front, side, back) of the same person. It works on any image model. Where the model's own skill differs on syntax or params, follow the model's skill.
 
 ## Before writing the prompt
 

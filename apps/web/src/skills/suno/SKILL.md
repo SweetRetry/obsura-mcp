@@ -1,3 +1,8 @@
+---
+name: suno
+description: How to prompt Suno v6 instrumentals and songs with lyrics. Use before running Suno v6.
+---
+
 # Suno v6 prompt guide
 
 Checked 2026-12-03 against Suno prompt docs and this server's Tu-zi adapter. One run returns two MP3 tracks (two variations of the same prompt).

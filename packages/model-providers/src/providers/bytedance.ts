@@ -1,7 +1,3 @@
-import seedAudioGuide from "../guides/seed-audio.md?raw"
-import seedance20Guide from "../guides/seedance-2-0.md?raw"
-import seedance25Guide from "../guides/seedance-2-5.md?raw"
-import seedream55Guide from "../guides/seedream-5-5.md?raw"
 import type { Model } from "../lib/model"
 import { ASPECT_RATIOS, type Params, type ParamSpec, type Resolution } from "../lib/params"
 import type { Inputs, Pricing, Rate, Rates } from "../lib/price"
@@ -56,18 +52,18 @@ type SeedanceFamily = {
   rates: ByResolution
   videoInRates: ByResolution
   taskTypes: boolean
-  guide: string
+  skill: string
 }
 
 function seedance(family: SeedanceFamily): Model[] {
-  const { id, name, resolutions, maxDuration, maxReferences, taskTypes, guide } = family
+  const { id, name, resolutions, maxDuration, maxReferences, taskTypes, skill } = family
   const shared = {
     provider: "bytedance",
     maker: "bytedance",
     modality: "video",
     api: "ark-video",
     maxReferences,
-    guide,
+    skill,
   } as const
   const controls = {
     resolution: { options: resolutions, default: "720p" },
@@ -127,7 +123,7 @@ export const bytedanceModels: Model[] = [
       transparent: { default: false },
     },
     maxReferences: 10,
-    guide: seedream55Guide,
+    skill: "seedream-5-5",
     price: seedream55Price,
   },
   {
@@ -146,7 +142,7 @@ export const bytedanceModels: Model[] = [
       textRecognition: { default: false },
     },
     maxReferences: 1,
-    guide: seedream55Guide,
+    skill: "seedream-5-5",
     price: seedream55Price,
   },
   ...seedance({
@@ -158,7 +154,7 @@ export const bytedanceModels: Model[] = [
     rates: { "480p": 70, "720p": 70, "1080p": 77, "4K": 31 },
     videoInRates: { "480p": 42, "720p": 42, "1080p": 46, "4K": 19 },
     taskTypes: true,
-    guide: seedance25Guide,
+    skill: "seedance-2-5",
   }),
   ...seedance({
     id: "doubao-seedance-2-5-flash-261115",
@@ -169,7 +165,7 @@ export const bytedanceModels: Model[] = [
     rates: { "480p": 46, "720p": 46 },
     videoInRates: { "480p": 28, "720p": 28 },
     taskTypes: true,
-    guide: seedance25Guide,
+    skill: "seedance-2-5",
   }),
   ...seedance({
     id: "doubao-seedance-2-0-260128",
@@ -180,7 +176,7 @@ export const bytedanceModels: Model[] = [
     rates: { "480p": 46, "720p": 46, "1080p": 51, "4K": 26 },
     videoInRates: { "480p": 28, "720p": 28, "1080p": 31, "4K": 16 },
     taskTypes: false,
-    guide: seedance20Guide,
+    skill: "seedance-2-0",
   }),
   ...seedance({
     id: "doubao-seedance-2-0-fast-260128",
@@ -191,7 +187,7 @@ export const bytedanceModels: Model[] = [
     rates: { "480p": 37, "720p": 37 },
     videoInRates: { "480p": 22, "720p": 22 },
     taskTypes: false,
-    guide: seedance20Guide,
+    skill: "seedance-2-0",
   }),
   ...seedance({
     id: "doubao-seedance-2-0-mini-260615",
@@ -202,7 +198,7 @@ export const bytedanceModels: Model[] = [
     rates: { "480p": 23, "720p": 23 },
     videoInRates: { "480p": 14, "720p": 14 },
     taskTypes: false,
-    guide: seedance20Guide,
+    skill: "seedance-2-0",
   }),
   {
     id: "doubao-seed-audio-1-5-261128",
@@ -214,7 +210,7 @@ export const bytedanceModels: Model[] = [
     capabilities: ["text-to-audio", "reference-to-audio"],
     params: { watermark: { default: false } },
     maxReferences: 7,
-    guide: seedAudioGuide,
+    skill: "seed-audio",
     price: { per: "minute", rates: cny(1), videoIn: cny(6) },
   },
 ]

@@ -1,5 +1,4 @@
-import { createFileRoute, Link, linkOptions, useRouter } from "@tanstack/react-router"
-import { assetGuides, models } from "@workspace/model-providers"
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,33 +51,6 @@ import {
 } from "@/server/connect.functions"
 import { AUTO_APPROVE_CHOICES } from "@/server/generation/approval"
 
-function guideTitle(guide: string, fallback: string) {
-  const heading = /^#\s+(.+)$/m.exec(guide)?.[1]?.trim()
-  return heading ? heading.replace(/\s+prompt guide$/i, "") : fallback
-}
-
-function modelGuides() {
-  const seen = new Set<string>()
-  return models.flatMap((model) => {
-    if (!model.guide || seen.has(model.guide)) return []
-    seen.add(model.guide)
-    return [
-      {
-        title: guideTitle(model.guide, model.name),
-        link: linkOptions({ to: "/models/$modelId/guide", params: { modelId: model.id } }),
-      },
-    ]
-  })
-}
-
-const GUIDES = [
-  ...assetGuides.map(({ id, name }) => ({
-    title: name,
-    link: linkOptions({ to: "/guides/$guideId", params: { guideId: id } }),
-  })),
-  ...modelGuides(),
-]
-
 export const Route = createFileRoute("/_app/connect")({
   staleTime: 30_000,
   loader: () => connection(),
@@ -87,7 +59,7 @@ export const Route = createFileRoute("/_app/connect")({
 })
 
 function Connect() {
-  const { mcpUrl, tools, clients, autoApproveUsd } = Route.useLoaderData()
+  const { mcpUrl, tools, skills, clients, autoApproveUsd } = Route.useLoaderData()
   const cliCommand = `claude mcp add --transport http --scope user obsura ${mcpUrl}`
   const jsonConfig = JSON.stringify(
     { mcpServers: { obsura: { type: "http", url: mcpUrl } } },
@@ -240,14 +212,16 @@ function Connect() {
 
           <Card className="h-fit">
             <CardHeader>
-              <CardTitle className="text-sm font-medium">Prompt guides</CardTitle>
+              <CardTitle className="text-sm font-medium">Skills</CardTitle>
             </CardHeader>
             <CardContent className="px-0 pb-0">
               <ul className="divide-y divide-border/60">
-                {GUIDES.map((guide) => (
-                  <li key={guide.title}>
+                {skills.map((skill) => (
+                  <li key={skill.name}>
                     <Link
-                      {...guide.link}
+                      to="/skills/$skillName"
+                      params={{ skillName: skill.name }}
+                      title={skill.description}
                       className="group flex items-center justify-between gap-2 px-5 py-3 text-sm text-foreground transition-colors hover:bg-surface-2/45"
                     >
                       <span className="inline-flex items-center gap-2">
@@ -255,7 +229,7 @@ function Connect() {
                           className="size-3.5 text-muted-foreground"
                           aria-hidden="true"
                         />
-                        <span>{guide.title}</span>
+                        <span>{skill.name}</span>
                       </span>
                       <ArrowUpRightIcon className="size-3.5 text-subtle-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                     </Link>

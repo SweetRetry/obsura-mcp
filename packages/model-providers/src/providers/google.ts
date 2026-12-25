@@ -1,6 +1,3 @@
-import geminiDecision2Guide from "../guides/gemini-decision-2.md?raw"
-import lyria4Guide from "../guides/lyria-4.md?raw"
-import nanoBanana3Guide from "../guides/nano-banana-3.md?raw"
 import type { Model } from "../lib/model"
 import type { Choice, Format, MediaResolution, Quality, Resolution, Shape } from "../lib/params"
 import type { Pricing, Rate } from "../lib/price"
@@ -88,7 +85,7 @@ const nanoBanana3 = {
   maker: "google",
   modality: "image",
   api: "gemini-image",
-  guide: nanoBanana3Guide,
+  skill: "nano-banana-3",
 } as const
 
 export const googleModels: Model[] = [
@@ -175,7 +172,7 @@ export const googleModels: Model[] = [
     params: { format: { options: ["mp3", "wav"] as readonly Format[], default: "mp3" } },
     maxReferences: 2,
     referenceMedia: ["audio"],
-    guide: lyria4Guide,
+    skill: "lyria-4",
     price: { per: "call", rates: usd(0.1) },
   },
   {
@@ -193,7 +190,7 @@ export const googleModels: Model[] = [
       },
     },
     referenceMimes: DECISION_MIMES,
-    guide: geminiDecision2Guide,
+    skill: "gemini-decision-2",
     price: { per: "million-tokens", rates: usd(0.1), tokensOf: () => DECISION_CONTEXT_TOKENS },
   },
 ]

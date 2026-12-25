@@ -1,10 +1,4 @@
-import {
-  assetGuideOf,
-  assetGuides,
-  type Model,
-  models,
-  type Quote,
-} from "@workspace/model-providers"
+import { type Model, models, type Quote } from "@workspace/model-providers"
 import {
   type CallToolResult,
   type ClientCapabilities,
@@ -37,7 +31,8 @@ import { type Approval, approvalOf, GRANT_USD } from "./generation/approval"
 import { grantSpend, spendingOf } from "./generation/approval.server"
 import { isOn, offOf, switchedOffQuery, toOff } from "./generation/switches.server"
 import { costReport, listTasks, taskView, type TaskView } from "./generation/views.server"
-import { cardsOf, indexEntryOf, toJson } from "./model-cards"
+import { cardOf, indexEntryOf, toJson } from "./model-cards"
+import { skillCatalog } from "./skills.server"
 
 export type Caller = { userId: string; clientId: string | null }
 
@@ -221,7 +216,7 @@ function unconfirmable(approval: Extract<Approval, { approved: false }>, autoApp
 }
 
 const INSTRUCTIONS =
-  "Obsura runs models from several providers and logs every task with its cost. Most models make images, video or audio; decision models answer typed questions about an input with calibrated probabilities.\n1. list_models is a compact index of the models that are on: modality, capabilities and runUsd, the list price of one run at default params.\n2. Before running a model for the first time, call get_model for its card: the params schema, reference rules, questions schema for decision models, price and guide. Follow the guide over what you remember about the model. Several models can be read in one call. When an asset guide in get_model's guides fits what the user wants, read it in the same call: it works with any image model.\n3. run sends every task the user asked for in one call, up to 6. A batch above the user's auto-approve limit, or without a fixed price, asks the user to confirm its quote. Each run is billed, so keep runs at 1 unless asked for variations.\n4. get_tasks collects tasks still running, which video usually is. Output URLs are public: download an image to look at it before refining the prompt. A decision task returns its answers inline.\nAn operation such as editing a video or splitting an image into layers is its own model (a mode): find it in list_models by capability, not as a tool.\nlist_tasks searches earlier tasks; cost_report audits spend at list price."
+  "Obsura runs models from several providers and logs every task with its cost. Most models make images, video or audio; decision models answer typed questions about an input with calibrated probabilities.\n1. list_models is a compact index of the models that are on: modality, capabilities, runUsd, the list price of one run at default params, and skill, the name of the skill on prompting that model.\n2. Before running a model for the first time, call get_model for its card: the params schema, reference rules, questions schema for decision models and price. Load its skill in the same turn and follow it over what you remember about the model. Other skills cover a workflow on any model, such as character-sheet: load the one that fits the request.\n3. run sends every task the user asked for in one call, up to 6. A batch above the user's auto-approve limit, or without a fixed price, asks the user to confirm its quote. Each run is billed, so keep runs at 1 unless asked for variations.\n4. get_tasks collects tasks still running, which video usually is. Output URLs are public: download an image to look at it before refining the prompt. A decision task returns its answers inline.\nAn operation such as editing a video or splitting an image into layers is its own model (a mode): find it in list_models by capability, not as a tool.\nlist_tasks searches earlier tasks; cost_report audits spend at list price."
 
 const reference = z.object({
   url: z.url().describe("A public URL the provider can fetch."),
@@ -241,7 +236,7 @@ const TOOLS = {
   list_models: {
     title: "List models",
     description:
-      "Compact index of the models that are on. get_model has each one's params, references, price and prompt guide.",
+      "Compact index of the models that are on. get_model has each one's params, references and price; skill names the skill on prompting it.",
     inputSchema: z.object({
       modality: z.enum(["image", "video", "audio", "decision"]).optional(),
       capability: z.string().optional().describe("e.g. image-edit, first-frame, video-edit, score"),
@@ -251,16 +246,8 @@ const TOOLS = {
   get_model: {
     title: "Get model cards",
     description:
-      "Model cards: the params JSON Schema, reference rules, runs, price and prompt guide. Read before running a model for the first time. Also returns asset guides, for one kind of asset on any image model.",
-    inputSchema: z.object({
-      models: z.array(modelKey).max(MAX_BATCH).default([]),
-      guides: z
-        .array(z.enum(assetGuides.map((guide) => guide.id)))
-        .default([])
-        .describe(
-          `Asset guides, for any image model. ${assetGuides.map(({ id, about }) => `${id}: ${about}.`).join(" ")}`
-        ),
-    }),
+      "Model cards: the params JSON Schema, reference rules, runs and price. Read before running a model for the first time, along with the skill it names.",
+    inputSchema: z.object({ models: z.array(modelKey).min(1).max(MAX_BATCH) }),
     annotations: { readOnlyHint: true },
   },
   run: {
@@ -346,11 +333,13 @@ const TOOLS = {
 
 const cardUri = (model: Model) => `obsura://models/${encodeURIComponent(model.id)}`
 
-export function mcpServer(caller: Caller) {
+export async function mcpServer(caller: Caller) {
   const server = new McpServer(
     { name: "obsura", version: "0.2.0" },
     { capabilities: { extensions: { [TASKS_EXTENSION]: {} } }, instructions: INSTRUCTIONS }
   )
+  const skills = await skillCatalog()
+  skills.attach(server)
   const takesTasks = () => !!server.server.getClientCapabilities()?.extensions?.[TASKS_EXTENSION]
 
   async function batchOf(ids: string[]) {
@@ -389,14 +378,12 @@ export function mcpServer(caller: Caller) {
   })
 
   server.registerTool("get_model", TOOLS.get_model, async (input) => {
-    if (!input.models.length && !input.guides.length)
-      return refused("Name at least one model or guide.")
     const picked = input.models.map((key) => ({ key, model: catalogModelOf(key) }))
     const unknown = picked.flatMap(({ key, model }) => (model ? [] : [`"${key}"`]))
     if (unknown.length) return refused(`Unknown model ${unknown.join(", ")}. Call list_models.`)
-    const cards = cardsOf(picked.map(({ model }) => model!))
-    const guides = input.guides.map((id) => assetGuideOf(id)!.text)
-    return { content: [...cards, ...guides].map((text) => ({ type: "text" as const, text })) }
+    return {
+      content: picked.map(({ model }) => ({ type: "text" as const, text: cardOf(model!) })),
+    }
   })
 
   server.registerResource(
@@ -407,16 +394,16 @@ export function mcpServer(caller: Caller) {
           uri: cardUri(model),
           name: model.id,
           title: `${model.name} card`,
-          mimeType: "text/markdown",
+          mimeType: "application/json",
         })),
       }),
     }),
-    { title: "Model card", mimeType: "text/markdown" },
+    { title: "Model card", mimeType: "application/json" },
     async (uri, { id }) => {
       const model = catalogModelOf(decodeURIComponent(String(id)))
       if (!model) throw new ProtocolError(ProtocolErrorCode.InvalidParams, "No such model.")
       return {
-        contents: [{ uri: uri.href, mimeType: "text/markdown", text: cardsOf([model])[0]! }],
+        contents: [{ uri: uri.href, mimeType: "application/json", text: cardOf(model) }],
       }
     }
   )

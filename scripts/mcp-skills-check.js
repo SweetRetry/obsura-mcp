@@ -3,7 +3,7 @@ import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..")
-const guidesDir = join(repositoryRoot, "packages/model-providers/src/guides")
+const skillsDir = join(repositoryRoot, "apps/web/src/skills")
 
 const TARGET_LINES = 200
 const MAX_LINES = 500
@@ -25,14 +25,14 @@ function estimateTokens(text) {
 }
 
 function main() {
-  const files = readdirSync(guidesDir)
+  const files = readdirSync(skillsDir, { recursive: true })
     .filter((file) => file.endsWith(".md"))
     .sort()
 
   let failed = false
 
   for (const file of files) {
-    const fullPath = join(guidesDir, file)
+    const fullPath = join(skillsDir, file)
     const relPath = relative(repositoryRoot, fullPath)
     const content = readFileSync(fullPath, "utf8")
     const lines = countLines(content)

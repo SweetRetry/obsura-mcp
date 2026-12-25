@@ -1,3 +1,8 @@
+---
+name: happywan
+description: How to prompt HappyWan video, including shots, sound marks, referenced assets, editing and extending. Use before running HappyWan, HappyWan Edit or HappyWan Extend.
+---
+
 # HappyWan prompt guide
 
 Checked 2026-12-22 against Alibaba Cloud Model Studio's HappyWan prompt guide and API reference, Tu-zi's HappyWan guide and this server's adapter. Generates 2 to 45 s clips with sound.

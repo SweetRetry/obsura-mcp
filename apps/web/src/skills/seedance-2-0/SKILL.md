@@ -1,3 +1,8 @@
+---
+name: seedance-2-0
+description: How to prompt Seedance 2.0 video and reference its assets. Use before running Seedance 2.0, 2.0 Fast or 2.0 Mini.
+---
+
 # Seedance 2.0 prompt guide
 
 Checked 2026-12-03 against the Volcengine Ark docs and this server's catalog. Covers `Seedance 2.0`, `Seedance 2.0 Fast` and `Seedance 2.0 Mini`.

@@ -32,6 +32,7 @@ export const indexEntryOf = (model: Model) => ({
   modality: model.modality,
   capabilities: model.capabilities,
   runUsd: runUsdOf(model),
+  skill: model.skill,
 })
 
 type Constraint = NonNullable<ParamSpec[ParamKey]>
@@ -113,14 +114,4 @@ export const specOf = (model: Model) => ({
   price: priceOf(model.price),
 })
 
-export function cardsOf(picked: Model[]) {
-  const shown = new Map<string, string>()
-  return picked.map((model) => {
-    const spec = toJson(specOf(model))
-    if (!model.guide) return spec
-    const earlier = shown.get(model.guide)
-    if (earlier) return `${spec}\n\nPrompt guide: the same as ${earlier} above.`
-    shown.set(model.guide, model.name)
-    return `${spec}\n\n${model.guide}`
-  })
-}
+export const cardOf = (model: Model) => toJson(specOf(model))

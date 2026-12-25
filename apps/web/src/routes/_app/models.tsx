@@ -455,11 +455,11 @@ function ModelCard({
           </span>
           <div className="flex min-w-0 items-center gap-2">
             <span className="truncate text-xs text-subtle-foreground">{providerName}</span>
-            {model.guide && (
+            {model.skill && (
               <Link
-                to="/models/$modelId/guide"
-                params={{ modelId: model.id }}
-                aria-label={`${model.name} prompt guide`}
+                to="/skills/$skillName"
+                params={{ skillName: model.skill }}
+                aria-label={`${model.name} skill`}
                 className="relative z-10 inline-flex shrink-0 items-center text-muted-foreground transition-colors hover:text-primary"
               >
                 <BookOpenIcon className="size-3.5" />
@@ -629,15 +629,15 @@ function Details({
           View generations
           <ArrowUpRightIcon data-icon="inline-end" />
         </Button>
-        {model.guide && (
+        {model.skill && (
           <Button
             variant="outline"
             size="sm"
-            render={<Link to="/models/$modelId/guide" params={{ modelId: model.id }} />}
+            render={<Link to="/skills/$skillName" params={{ skillName: model.skill }} />}
             nativeButton={false}
           >
             <BookOpenIcon data-icon="inline-start" />
-            Prompt guide
+            Skill
           </Button>
         )}
       </div>

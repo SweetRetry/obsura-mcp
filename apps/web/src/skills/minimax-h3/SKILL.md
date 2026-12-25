@@ -1,3 +1,8 @@
+---
+name: minimax-h3
+description: How to prompt MiniMax-H3 video, with its modes, references and camera commands. Use before running MiniMax-H3.
+---
+
 # MiniMax-H3 prompt guide
 
 Checked 2026-12-03 against the MiniMax platform docs and this server's adapter. Generates 4 to 15 s video clips at `768p` or `2K` with native stereo audio.

@@ -1,3 +1,8 @@
+---
+name: gemini-decision-2
+description: How to ask Gemini Decision 2 typed questions and read its probabilities. Use before running it to check, sort or score something, such as whether an image shows what its prompt asked for.
+---
+
 # Gemini Decision 2
 
 Gemini Decision 2 answers typed questions about one input with calibrated probabilities. It writes no text and makes no media. Use it to check, sort or score things: whether a generated image shows what the prompt asked for, which category a document falls in, how well a clip matches a brief.
