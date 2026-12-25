@@ -3,6 +3,8 @@ import { db, eq } from "void/db"
 import { afterAll, beforeAll, describe, expect, test, vi } from "vite-plus/test"
 
 import { generationTask, user } from "../db/schema"
+import { deleteUserOutputs } from "../src/server/generation/deletion.server"
+import { filesOf } from "../src/server/generation/runs.server"
 import type { TaskRow } from "../src/server/generation/tasks.server"
 import { advance, startTasks, submitTasks } from "../src/server/generation/tasks.server"
 
@@ -19,7 +21,10 @@ const sentOf = (answer: Answer, providerTask: string) => {
     result: {
       type: "image",
       results: [
-        { asset: { kind: "stored", file: { id: providerTask, mime: "image/png", bytes: 1 } } },
+        {
+          asset: { kind: "stored", file: { id: providerTask, mime: "image/png", bytes: 1 } },
+          text: 'Verse "one"\n第二段 \u2028 é',
+        },
       ],
     },
   }
@@ -129,5 +134,23 @@ describe("task lifecycle", () => {
       }),
       { numRuns: 300 }
     )
+  })
+
+  test("still finishes and bills in full when a file is deleted while other runs are open", async () => {
+    const task = await submitted([
+      { submit: "done", polls: [] },
+      { submit: "done", polls: [] },
+      { submit: "pending", polls: ["done"] },
+    ])
+    expect(task.state).toBe("running")
+    const [gone, kept] = filesOf(task.runStates)
+    await deleteUserOutputs("admin", [gone!.id])
+
+    const [finished] = await advance([await rowOf(task.id)], "cron")
+    expect(finished!.state).toBe("succeeded")
+    expect(finished!.costUsd).toBeCloseTo(task.quoteUsd!, 9)
+    const files = filesOf(finished!.runStates).map((file) => file.id)
+    expect(files).toHaveLength(2)
+    expect(files).toContain(kept!.id)
   })
 })

@@ -11,7 +11,7 @@ Obsura is a remote MCP server on Cloudflare, served at `https://obsura.sweetretr
 - **Tasks.** Each request is a row in D1 that moves queued → running → succeeded | partial | failed (`confirming` while a lost run may still deliver). A queue sends each task to its provider, and a cron advances open tasks every minute.
 - **Outputs in R2.** Every delivered file is copied to R2 at once and served through Cloudflare's CDN at `files.obsura.sweetretry.dev/<random id>.<ext>`. Decision answers stay on the task and come back inline.
 - **Cost audit.** Each task records its quote at submit, its cost for what delivered, provider-reported tokens, the price it used, and runs that may have been billed without delivering. Prices are catalog list prices in USD (CNY at a pinned rate), not invoices.
-- **Web.** `/` with the cost audit, `/assets` with every delivered file, `/log` with every task, `/models`, `/skills` with the text of each MCP skill, `/connect`, plus `/sign-in` and `/consent`.
+- **Web.** `/` with the cost audit, `/assets` with every delivered file, where you can delete one or several at once, `/log` with every task, `/models`, `/skills` with the text of each MCP skill, `/connect`, plus `/sign-in` and `/consent`.
 
 ## Use it from Claude Code
 

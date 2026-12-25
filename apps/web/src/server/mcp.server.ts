@@ -84,6 +84,7 @@ const taskResult = (view: TaskView) => ({
   state: view.state,
   model: view.model,
   outputs: view.outputs.map(({ bytes: _, ...output }) => output),
+  deletedOutputs: view.deletedOutputs || undefined,
   answers: view.answers ?? undefined,
   failure: view.failure ?? undefined,
   quoteUsd: view.quoteUsd ?? undefined,
@@ -100,6 +101,7 @@ const taskSummary = (view: TaskView) => ({
   prompt:
     view.prompt.length > PROMPT_PREVIEW ? `${view.prompt.slice(0, PROMPT_PREVIEW)}…` : view.prompt,
   outputs: view.outputs.map((output) => output.url),
+  deletedOutputs: view.deletedOutputs || undefined,
   failure: view.failure ?? undefined,
   costUsd: view.costUsd ?? undefined,
   createdAt: view.createdAt,

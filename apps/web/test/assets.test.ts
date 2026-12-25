@@ -2,6 +2,7 @@ import { db } from "void/db"
 import { beforeAll, expect, test, vi } from "vite-plus/test"
 
 import { generationTask, user } from "../db/schema"
+import { deleteUserOutputs } from "../src/server/generation/deletion.server"
 import {
   assetView,
   countOutputs,
@@ -10,6 +11,11 @@ import {
   outputCursor,
 } from "../src/server/generation/views.server"
 
+const bucket = vi.hoisted(() => ({ deleted: [] as string[] }))
+
+vi.mock("void/storage", () => ({
+  storage: { delete: async (keys: string[]) => void bucket.deleted.push(...keys) },
+}))
 vi.mock("void/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("void/db")>()),
   db: (await import("./memory-d1")).memoryD1(),
@@ -112,12 +118,24 @@ test("filters by prompt and by media", async () => {
 })
 
 test("never opens another user's file by its id", async () => {
-  expect(await idsOf({ id: "a2" })).toEqual(["a2"])
-  expect(await idsOf({ id: "b1" })).toEqual([])
+  expect(await idsOf({ ids: ["a2"] })).toEqual(["a2"])
+  expect(await idsOf({ ids: ["b1"] })).toEqual([])
 })
 
 test("keeps the provider session out of what the page receives", async () => {
-  const [row] = await listOutputs("ann", { id: "a3" })
+  const [row] = await listOutputs("ann", { ids: ["a3"] })
   expect(row!.file.session).toBe("provider-session")
   expect(JSON.stringify(assetView(row!))).not.toContain("provider-session")
+})
+
+test("deletes only the user's own files, and the feed walks on past them", async () => {
+  const [before] = await listOutputs("ann", { ids: ["a1"] })
+  await deleteUserOutputs("ann", ["a1", "a4", "b1"])
+  await deleteUserOutputs("ann", ["a1"])
+
+  expect(bucket.deleted.sort()).toEqual(["o/a1", "o/a4"])
+  expect(await idsOf({})).toEqual(["a2", "a3", "a5"])
+  expect(await idsOf({ after: outputCursor(before!) })).toEqual(["a2", "a3", "a5"])
+  expect(await countOutputs("ann", {})).toEqual([{ n: 3 }])
+  expect((await listOutputs("bob", {})).map((row) => row.file.id)).toEqual(["b1"])
 })

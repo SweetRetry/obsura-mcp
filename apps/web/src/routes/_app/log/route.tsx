@@ -207,7 +207,9 @@ const deliveredOf = (task: Task) =>
     ? "Answers"
     : task.outputs.length > 0
       ? `${task.outputs.length} ${task.outputs.length === 1 ? "file" : "files"}`
-      : "—"
+      : task.deletedOutputs > 0
+        ? "Deleted"
+        : "—"
 
 function TaskTable({ tasks }: { tasks: Task[] }) {
   const { captureOrigin } = useViewer()

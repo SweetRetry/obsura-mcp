@@ -2,9 +2,10 @@ import { createServerFn } from "@tanstack/react-start"
 import { db } from "void/db"
 import { z } from "zod"
 
-import { OUTPUT_MEDIA } from "@/lib/output-media"
+import { DELETE_LIMIT, OUTPUT_MEDIA } from "@/lib/output-media"
 
 import { signedIn } from "./auth/session.functions"
+import { deleteUserOutputs } from "./generation/deletion.server"
 import {
   assetView,
   countOutputs,
@@ -69,6 +70,14 @@ export const assetDetail = createServerFn()
   .middleware([signedIn])
   .validator(z.object({ id: z.string().max(64) }))
   .handler(async ({ context, data }) => {
-    const [row] = await listOutputs(context.user.id, { id: data.id })
+    const [row] = await listOutputs(context.user.id, { ids: [data.id] })
     return row ? assetView(row) : null
+  })
+
+export const deleteAssets = createServerFn({ method: "POST" })
+  .middleware([signedIn])
+  .validator(z.object({ ids: z.array(z.string().max(64)).min(1).max(DELETE_LIMIT) }))
+  .handler(async ({ context, data }) => {
+    await deleteUserOutputs(context.user.id, data.ids)
+    return { ok: true }
   })

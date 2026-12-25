@@ -9,14 +9,16 @@ import type { Sent } from "./provider.server"
 
 export type Stored = StoredFile & { layer?: Layer; text?: string; session?: string }
 
+export type Deleted = { deleted: true }
+
 export type Run =
   | { pending: string; undelivered?: string }
-  | ({ stored: Stored[] } & Usage)
+  | ({ stored: (Stored | Deleted)[] } & Usage)
   | ({ answers: Answers } & Usage)
   | { failed: string; billable?: true }
   | { lost: string }
 
-type Delivered = Extract<Run, { stored: Stored[] } | { answers: Answers }>
+type Delivered = Extract<Run, { stored: unknown } | { answers: Answers }>
 
 export const deliveredOf = (runs: Run[]) =>
   runs.filter(
@@ -28,7 +30,13 @@ export const outputCountOf = (run: Delivered) => ("stored" in run ? run.stored.l
 export const answersOf = (runs: Run[]) =>
   runs.find((run): run is Extract<Run, { answers: Answers }> => "answers" in run)?.answers ?? null
 
-export const filesOf = (runs: Run[]) => runs.flatMap((run) => ("stored" in run ? run.stored : []))
+const everStoredOf = (runs: Run[]) => runs.flatMap((run) => ("stored" in run ? run.stored : []))
+
+export const filesOf = (runs: Run[]) =>
+  everStoredOf(runs).filter((file): file is Stored => !("deleted" in file))
+
+export const deletedCountOf = (runs: Run[]) =>
+  everStoredOf(runs).filter((file) => "deleted" in file).length
 
 export async function producerOf(url: string): Promise<string | null> {
   const id = outputIdOfUrl(url)

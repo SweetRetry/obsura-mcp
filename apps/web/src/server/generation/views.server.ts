@@ -3,7 +3,7 @@ import { and, count, db, desc, eq, gte, lt, lte, or, sql, sum } from "void/db"
 
 import type { OutputMedia } from "@/lib/output-media"
 
-import { answersOf, filesOf, outputUrl, type Stored } from "./runs.server"
+import { answersOf, deletedCountOf, filesOf, outputUrl, type Stored } from "./runs.server"
 import type { TaskRow } from "./tasks.server"
 
 export const COST_BASIS =
@@ -33,6 +33,7 @@ export function taskView(task: TaskRow) {
     runs: task.runs,
     pendingRuns: task.runStates.filter((run) => "pending" in run).length,
     outputs: filesOf(task.runStates).map(outputView),
+    deletedOutputs: deletedCountOf(task.runStates),
     answers: answersOf(task.runStates),
     failure: task.failure,
     quoteUsd: task.quoteUsd,
@@ -96,13 +97,14 @@ export const countTasks = (userId: string, filter: TaskFilter) =>
 export type OutputCursor = { createdAt: number; taskId: string; run: number; file: number }
 
 export type OutputFilter = Omit<TaskFilter, "state" | "offset"> & {
-  id?: string
+  ids?: string[]
   media?: OutputMedia
   after?: OutputCursor
 }
 
 const eachRun = sql`json_each(${generationTask.runStates}) as each_run`
 const eachFile = sql`json_each(each_run.value, '$.stored') as each_file`
+const notDeleted = sql`each_file.value ->> '$.deleted' is null`
 const storedFile = sql`each_file.value`.mapWith((json: string) => JSON.parse(json) as Stored)
 
 const afterCursor = ({ createdAt, taskId, run, file }: OutputCursor) => {
@@ -116,11 +118,12 @@ const afterCursor = ({ createdAt, taskId, run, file }: OutputCursor) => {
   )
 }
 
-const matchingOutputs = (userId: string, { id, media, after, ...filter }: OutputFilter) =>
+const matchingOutputs = (userId: string, { ids, media, after, ...filter }: OutputFilter) =>
   and(
     matching(userId, filter),
+    notDeleted,
     after && afterCursor(after),
-    id ? sql`each_file.value ->> '$.id' = ${id}` : undefined,
+    ids && sql`each_file.value ->> '$.id' in (select value from json_each(${JSON.stringify(ids)}))`,
     media ? sql`each_file.value ->> '$.mime' like ${`${media}/%`}` : undefined
   )
 
@@ -161,7 +164,7 @@ export const modelsDeliveredQuery = (userId: string) =>
     .from(generationTask)
     .innerJoin(eachRun, sql`true`)
     .innerJoin(eachFile, sql`true`)
-    .where(eq(generationTask.userId, userId))
+    .where(and(eq(generationTask.userId, userId), notDeleted))
 
 type OutputRow = Awaited<ReturnType<typeof listOutputs>>[number]
 

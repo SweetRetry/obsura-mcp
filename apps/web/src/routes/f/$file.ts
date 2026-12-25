@@ -13,7 +13,7 @@ declare global {
   }
 }
 
-const IMMUTABLE = "public, max-age=31536000, immutable"
+const IMMUTABLE = "public, max-age=31536000, s-maxage=86400, immutable"
 const THUMB_WIDTHS = new Set([160, 480, 1024])
 const TRANSFORMABLE = new Set(["image/png", "image/jpeg", "image/webp", "image/avif"])
 const IMAGES_INPUT_BYTES = 20 * 1024 * 1024

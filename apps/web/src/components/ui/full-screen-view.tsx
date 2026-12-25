@@ -53,8 +53,8 @@ export function FullScreenView({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!open) return
-      const viewerIsOpen = Boolean(document.querySelector(".yarl__portal"))
-      if (viewerIsOpen) return
+      const coveredByOverlay = document.querySelector(".yarl__portal, [role=alertdialog]")
+      if (coveredByOverlay) return
       if (event.key === "Escape") {
         event.preventDefault()
         close()

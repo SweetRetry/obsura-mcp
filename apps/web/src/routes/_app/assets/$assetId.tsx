@@ -1,12 +1,14 @@
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router"
 import { Button } from "@workspace/ui/components/button"
-import { ScrollTextIcon } from "lucide-react"
+import { ScrollTextIcon, Trash2Icon } from "lucide-react"
 
+import { DeleteAssets } from "@/components/app/asset-deletion"
 import { Facts, PromptFact, Row } from "@/components/app/facts"
 import { LocalTime } from "@/components/app/local-time"
 import { ModelLabel } from "@/components/app/model-label"
 import { OutputCaption, OutputNotes, OutputPlayer, seconds } from "@/components/app/output-view"
 import { Viewer } from "@/components/app/viewer"
+import { useViewer } from "@/components/app/viewer-context"
 import { FitFrame } from "@/components/ui/fit-frame"
 import { fileSize, modelName } from "@/lib/format"
 import { ratioOf } from "@/lib/output-media"
@@ -27,6 +29,9 @@ function AssetView() {
   const { id, taskId, model, prompt, createdAt, output } = Route.useLoaderData()
   const navigate = Route.useNavigate()
   const router = useRouter()
+  const { ids } = useViewer()
+  const index = ids.indexOf(id)
+  const neighbor = index < 0 ? undefined : (ids[index + 1] ?? ids[index - 1])
   const asset = (assetId: string) =>
     ({ to: "/assets/$assetId", params: { assetId }, search: true }) as const
 
@@ -75,6 +80,21 @@ function AssetView() {
                   <ScrollTextIcon data-icon="inline-start" />
                   View in log
                 </Button>
+                <DeleteAssets
+                  ids={[id]}
+                  trigger={
+                    <Button variant="ghost" size="icon-sm" aria-label="Delete">
+                      <Trash2Icon />
+                    </Button>
+                  }
+                  onDeleted={() =>
+                    navigate({
+                      ...(neighbor ? asset(neighbor) : ({ to: "/assets", search: true } as const)),
+                      replace: true,
+                      resetScroll: false,
+                    })
+                  }
+                />
               </>
             }
           >

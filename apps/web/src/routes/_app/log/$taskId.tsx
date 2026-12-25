@@ -115,7 +115,9 @@ function TaskOutputs() {
       ) : tiles === 0 ? (
         !task.failure && (
           <div className="flex flex-1 items-center justify-center">
-            <p className="text-sm text-muted-foreground">No output delivered.</p>
+            <p className="text-sm text-muted-foreground">
+              {task.deletedOutputs ? "Files deleted." : "No output delivered."}
+            </p>
           </div>
         )
       ) : (
@@ -233,6 +235,7 @@ function TaskFacts() {
           <ModelLabel id={task.model} />
         </Row>
         {task.runs > 1 && <Row label="Runs">{task.runs}</Row>}
+        {task.deletedOutputs ? <Row label="Deleted files">{task.deletedOutputs}</Row> : null}
         <Row label="Client">{clientName ?? "—"}</Row>
         <Row label="Created">
           <LocalTime iso={task.createdAt} />

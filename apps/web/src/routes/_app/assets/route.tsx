@@ -12,6 +12,7 @@ import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-gr
 import { ImagesIcon, SearchXIcon } from "lucide-react"
 import { z } from "zod"
 
+import { AssetDeletionProvider } from "@/components/app/asset-deletion"
 import { AssetFeed } from "@/components/app/asset-feed"
 import { ALL, ModelFilter, SearchFilter } from "@/components/app/list-filters"
 import { PageHeader } from "@/components/app/page-header"
@@ -47,7 +48,7 @@ function Assets() {
   const filter = (next: Search) => void navigate({ search: (prev) => ({ ...prev, ...next }) })
 
   return (
-    <>
+    <AssetDeletionProvider>
       <PageHeader width="wide" crumbs={[{ label: "Assets" }]} />
 
       <PageShell width="wide">
@@ -123,6 +124,6 @@ function Assets() {
         )}
       </PageShell>
       {total === 0 && <Outlet />}
-    </>
+    </AssetDeletionProvider>
   )
 }

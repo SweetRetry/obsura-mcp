@@ -1,5 +1,7 @@
 export const OUTPUT_MEDIA = ["image", "video", "audio"] as const
 
+export const DELETE_LIMIT = 100
+
 export type OutputMedia = (typeof OUTPUT_MEDIA)[number]
 
 export const mediaOf = (mime: string) =>
