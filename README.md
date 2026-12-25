@@ -31,7 +31,7 @@ pnpm --filter web exec void db migrate
 pnpm dev
 ```
 
-The dev server listens on the port in `BETTER_AUTH_URL` and stops if it is taken, since OAuth only works on that origin. Open `/dev/sign-in` to enter the console without Google, and call the MCP tools with `pnpm mcp:call <tool> [json]`.
+The dev server listens on the port in `BETTER_AUTH_URL` and stops if it is taken, since OAuth only works on that origin. Open `/dev/sign-in` to enter the console without Google, and call the MCP tools with `pnpm mcp:call <tool> [json]`. Void has no local queue for TanStack Start, so in dev `run` starts its tasks directly.
 
 ## Deploy
 

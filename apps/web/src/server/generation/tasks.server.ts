@@ -218,6 +218,13 @@ export async function submitTasks(
   return results.map((result) => result ?? { refused: "Could not record task." })
 }
 
+const startInDev = (taskIds: string[]) =>
+  runInBackground(
+    startTasks(taskIds).catch((error: unknown) =>
+      warn("task.start_failed", { tasks: taskIds, error: String(error) })
+    )
+  )
+
 export async function enqueueTasks(tasks: TaskRow[]): Promise<void> {
   const messages: { taskIds: string[]; runs: number }[] = []
   for (const task of tasks) {
@@ -227,6 +234,10 @@ export async function enqueueTasks(tasks: TaskRow[]): Promise<void> {
       open.taskIds.push(task.id)
       open.runs += task.runs
     } else messages.push({ taskIds: [task.id], runs: task.runs })
+  }
+  if (import.meta.env.DEV) {
+    for (const { taskIds } of messages) startInDev(taskIds)
+    return
   }
   await Promise.all(messages.map(({ taskIds }) => queues.generations.send({ taskIds })))
 }
