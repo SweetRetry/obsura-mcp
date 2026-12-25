@@ -21,7 +21,7 @@ export type Pricing = {
 
 export type Price = Rate & { per: PriceUnit }
 
-export const CNY_PER_USD = 7.2
+export const CNY_PER_USD = 7
 
 export const usdOf = (rate: Rate, units = 1) =>
   (rate.currency === "CNY" ? rate.amount / CNY_PER_USD : rate.amount) * units

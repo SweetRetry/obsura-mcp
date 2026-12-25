@@ -10,7 +10,7 @@ describe("model cards", () => {
       name: "Seedream 5.5",
       modality: "image",
       capabilities: ["text-to-image", "image-edit", "multi-reference"],
-      runUsd: 0.23 / 7.2,
+      runUsd: 0.23 / 7,
       prompt: "required",
       params: {
         type: "object",

@@ -4,7 +4,7 @@ import { controlsOf, costOf, models, priceOf, quoteOf, usdOf } from "../src/inde
 
 describe("usd", () => {
   it("converts a CNY rate at the pinned rate and multiplies by units", () => {
-    expect(usdOf({ amount: 7.2, currency: "CNY" })).toBe(1)
+    expect(usdOf({ amount: 7, currency: "CNY" })).toBe(1)
     expect(usdOf({ amount: 0.1, currency: "USD" }, 5)).toBeCloseTo(0.5)
   })
 })
@@ -53,7 +53,7 @@ describe("catalog", () => {
 })
 
 const named = (name: string) => models.find((model) => model.name === name)!
-const cny = (amount: number) => amount / 7.2
+const cny = (amount: number) => amount / 7
 
 describe("price", () => {
   it("quotes every image a request asks for", () => {
