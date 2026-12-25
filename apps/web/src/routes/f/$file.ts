@@ -52,14 +52,13 @@ function cacheRequestOf(requestUrl: URL, width: number | null, download: boolean
 }
 
 function rangeBounds(range: R2Range, size: number) {
-  if ("suffix" in range) {
-    const length = Math.min(range.suffix, size)
-    const offset = Math.max(0, size - length)
-    return { offset, length }
+  const { offset, length, suffix }: { offset?: number; length?: number; suffix?: number } = range
+  if (suffix !== undefined) {
+    const tail = Math.min(suffix, size)
+    return { offset: size - tail, length: tail }
   }
-  const offset = range.offset ?? 0
-  const length = range.length ?? Math.max(0, size - offset)
-  return { offset, length }
+  const start = offset ?? 0
+  return { offset: start, length: length ?? Math.max(0, size - start) }
 }
 
 function notModified(etag: string) {
