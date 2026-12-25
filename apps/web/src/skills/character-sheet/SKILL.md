@@ -5,10 +5,14 @@ description: Makes a character sheet, one wide image with a large main view plus
 
 # Character sheet guide
 
-For a reusable character asset: one wide image that holds a large main view and three full-body views (front, side, back) of the same person. It works on any image model. Where the model's own skill differs on syntax or params, follow the model's skill.
+For a reusable character asset: one wide image that holds a large main view and three full-body views (front, side, back) of the same person. It works on any image model and in any style. Where the model's own skill differs on syntax or params, follow the model's skill.
+
+This skill fixes the layout and keeps the four views consistent. It has no look of its own: medium, rendering, palette, lighting, background and mood come from the user.
 
 ## Before writing the prompt
 
+- **Style**: put the look the user asked for in the style line, and make it as specific as they were or as their references show. Add no look they didn't ask for, such as studio lighting, a grey backdrop or photorealism. Set the model's style params, such as Midjourney's `--raw` and `--s`, for that look and not for the layout.
+- **Style reference**: take the rendering, contrast and color logic from it, not its character, outfit or composition, unless the user asks for those.
 - **Canvas**: `16:9`, at `2K` or above when the model offers it. The faces in the full-body views are small and break first at low resolution.
 - **Fix the design in words**: face, age, build, hair, each garment with its cut, length, pattern and material, shoes, jewelry, weapon. The model invents whatever is left out, and differently in each view.
 - **Describe the back**: back panels, closures, hair from behind, and where a crest or emblem sits. No other view shows it.
@@ -28,20 +32,20 @@ The three full-body views share one scale, one head height and one foot baseline
 
 ## Template
 
-Fill in the brackets and drop the lines that don't apply. Change the style line for an illustrated or 3D character.
+Fill in the brackets and drop the lines that don't apply. When the user gave no background or lighting, drop that line too.
 
 ```text
-Character sheet of one single character on one wide canvas. Photorealistic studio photography, true-to-life skin and fabric.
+[Style: medium, rendering, palette, contrast, mood]. Character sheet of one single character on one wide canvas.
 
 Character: [age, build, face, makeup, hairstyle, headwear]. Wearing [garments from inner to outer, with cut, length, pattern, material and color], [shoes], [jewelry and accessories], [weapon and which side it is on]. Back of the outfit: [back panels, closures, crest and its position].
 
-Left 40% of the canvas: one large main view at a 3/4 angle, head turned slightly and naturally, framed from the top of the head to the [chest / waist]. The clear, complete face is the focal point, with fine detail in the features, makeup, hair, headwear, collar, shoulder construction, jewelry and fabric.
+Left 40% of the canvas: one large main view at a 3/4 angle, head turned slightly and naturally, framed from the top of the head to the [chest / waist]. The complete face is the focal point, with the hair, headwear, collar, shoulders and jewelry in view.
 
 Right 60% of the canvas: three full-body views side by side, in this order: front, exact 90-degree profile of the character's [left / right] side, back. Same body proportions, same head height, same foot baseline. Relaxed standard standing pose, arms slightly away from the body so they don't cover the clothes. Hair, outfit, shoes and accessories are fully visible from head to toe. The back view shows the complete back construction of the same outfit. The [weapon or one-sided item] is visible in all three full-body views, always on the character's [left / right] side.
 
 All four views are the same person: identical face, age, build, hairstyle, outfit and accessories. Cut, garment length, pattern, jewelry and weapon position match exactly in every view.
 
-One seamless plain studio background, one light direction and one color temperature across the whole canvas.
+[Background and lighting]. All four views share the same style, background and lighting, and nothing covers the figures.
 
 Exactly four figures: one main view and three full-body views. No 2x2 grid, no full-body main view, no frontal ID-photo pose, no second face close-up, no extra poses or detail panels, no text or labels.
 ```
@@ -58,5 +62,6 @@ Download the image and look at it before delivering it:
 - The back view is the same outfit from behind, not a redesign: same length, pattern, layers and hair.
 - One-sided items are present in all three full-body views and stay on the character's own side, so they appear mirrored between front and back.
 - The face matches between the main, front and side views.
+- The style is the one the user asked for, and the same in all four views.
 
 If one view is wrong and the model has `image-edit`, pass the sheet back as a `reference`, name the one change and lock the rest: `Turn the third figure to an exact 90-degree side profile. Keep the other three figures, the outfit, scale, background and lighting unchanged.` If the layout is wrong, run the prompt again.
