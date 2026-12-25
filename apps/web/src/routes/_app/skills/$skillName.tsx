@@ -22,8 +22,11 @@ function Skill() {
   const { text } = Route.useLoaderData()
   return (
     <>
-      <PageHeader narrow crumbs={[{ label: "Skills", to: "/skills" }, { label: skillName }]} />
-      <PageShell narrow>
+      <PageHeader
+        width="narrow"
+        crumbs={[{ label: "Skills", to: "/skills" }, { label: skillName }]}
+      />
+      <PageShell width="narrow">
         <Card>
           <CardContent className="p-6 sm:p-8">
             <Markdown text={text} />

@@ -101,7 +101,7 @@ function Connect() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <CardTitle className="text-sm font-medium">Authorized clients</CardTitle>
-            <span className="text-xs text-subtle-foreground tabular-nums">{clients.length}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">{clients.length}</span>
           </CardHeader>
           <CardContent className="px-0 pb-0">
             {clients.length === 0 ? (
@@ -126,7 +126,7 @@ function Connect() {
                         <span className="font-medium text-foreground">
                           {client.name ?? "Unnamed client"}
                         </span>
-                        <span className="block font-mono text-xs text-subtle-foreground">
+                        <span className="block font-mono text-xs text-muted-foreground">
                           {client.clientId.slice(0, 12)}
                         </span>
                       </TableCell>
@@ -134,11 +134,11 @@ function Connect() {
                         <span className="inline-flex items-center gap-1.5 text-xs font-medium">
                           <span
                             aria-hidden="true"
-                            className={`size-1.5 rounded-full ${client.disabled ? "bg-subtle-foreground" : "bg-success"}`}
+                            className={`size-1.5 rounded-full ${client.disabled ? "bg-muted-foreground" : "bg-success"}`}
                           />
                           <span
                             className={
-                              client.disabled ? "text-subtle-foreground" : "text-foreground"
+                              client.disabled ? "text-muted-foreground" : "text-foreground"
                             }
                           >
                             {client.disabled ? "Revoked" : "Active"}
@@ -188,11 +188,11 @@ function Connect() {
             <CardTitle className="text-sm font-medium">Tools</CardTitle>
           </CardHeader>
           <CardContent className="px-0 pb-0">
-            <ul className="divide-y divide-border/60">
+            <ul className="divide-y divide-border">
               {tools.map((tool) => (
                 <li key={tool.name} className="flex flex-col gap-1 px-5 py-3">
                   <div className="flex items-center gap-2">
-                    <TerminalIcon className="size-3.5 text-subtle-foreground" aria-hidden="true" />
+                    <TerminalIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
                     <code className="font-mono text-xs font-medium text-foreground">
                       {tool.name}
                     </code>
@@ -220,7 +220,7 @@ function CodeSnippet({
   multiline?: boolean
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 rounded-lg border border-border/80 bg-sidebar px-3.5 py-2.5">
+    <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-muted px-3.5 py-2.5">
       <pre
         className={`min-w-0 flex-1 overflow-x-auto font-mono text-xs leading-relaxed text-foreground ${
           multiline ? "whitespace-pre" : "whitespace-nowrap"

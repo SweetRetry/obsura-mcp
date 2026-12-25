@@ -64,8 +64,8 @@ function TaskView() {
       meta={<TaskState state={task.state} />}
       aside={<TaskFacts />}
       onPreload={(id) => router.preloadRoute(entry(id))}
-      onGo={(id) => void navigate({ ...entry(id), replace: true })}
-      onClosed={() => void navigate({ to: "/log", search: true })}
+      onGo={(id) => void navigate({ ...entry(id), replace: true, resetScroll: false })}
+      onClosed={() => void navigate({ to: "/log", search: true, resetScroll: false })}
     >
       <TaskOutputs />
     </Viewer>
@@ -266,7 +266,7 @@ function TaskFacts() {
         )}
       </Facts>
 
-      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-4 text-xs text-subtle-foreground">
+      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
         <span className="min-w-0 truncate font-mono">{task.id}</span>
         <CopyButton text={task.id} label="Copy task ID" />
       </div>
@@ -289,10 +289,10 @@ function ReferenceMedia({ url, mime }: { url: string; mime: string }) {
     if (image.current?.complete && image.current.naturalWidth === 0) setGone(true)
   }, [])
   const box =
-    "flex size-24 items-center justify-center overflow-hidden rounded-lg bg-sidebar border border-border/60"
+    "flex size-24 items-center justify-center overflow-hidden rounded-lg bg-muted border border-border"
   if (gone)
     return (
-      <div className={`${box} flex-col gap-1 text-subtle-foreground`}>
+      <div className={`${box} flex-col gap-1 text-muted-foreground`}>
         <FileQuestionIcon className="size-4" aria-hidden="true" />
         <span className="text-xs">Expired</span>
       </div>

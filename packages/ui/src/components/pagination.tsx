@@ -52,7 +52,7 @@ function PaginationLink({
     "data-active": isActive,
     className: cn(
       buttonVariants({ variant: isActive ? "secondary" : "ghost", size }),
-      "tabular-nums aria-disabled:pointer-events-none aria-disabled:text-subtle-foreground",
+      "tabular-nums aria-disabled:pointer-events-none aria-disabled:text-muted-foreground",
       className
     ),
     ...props,

@@ -30,7 +30,7 @@ export function SpendMix({
     <div className="flex flex-col gap-3">
       <div
         aria-hidden="true"
-        className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-surface-2"
+        className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-muted"
       >
         {segments.map((segment, index) => {
           const pct = (segment.value / total) * 100
@@ -81,7 +81,7 @@ export function ShareMeter({
   const pct = Math.round(ratio * 100)
   return (
     <div className="flex items-center gap-3">
-      <div aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
+      <div aria-hidden="true" className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
         <div
           className="h-full rounded-full"
           style={{

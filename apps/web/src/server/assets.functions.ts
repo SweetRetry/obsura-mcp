@@ -10,40 +10,60 @@ import {
   countOutputs,
   listOutputs,
   modelsDeliveredQuery,
+  outputCursor,
 } from "./generation/views.server"
 
-const PAGE = 40
+const PAGE = 24
+
+const filter = z.object({
+  q: z.string().max(200).optional(),
+  model: z.string().max(100).optional(),
+  media: z.enum(OUTPUT_MEDIA).optional(),
+})
+
+const cursor = z.object({
+  createdAt: z.number().int(),
+  taskId: z.string().max(64),
+  run: z.number().int(),
+  file: z.number().int(),
+})
+
+const queryOf = ({ q, ...rest }: z.infer<typeof filter>) => ({
+  ...rest,
+  query: q,
+  limit: PAGE + 1,
+})
+
+const pageOf = (rows: Awaited<ReturnType<typeof listOutputs>>) => ({
+  assets: rows.slice(0, PAGE).map(assetView),
+  next: rows.length > PAGE ? outputCursor(rows[PAGE - 1]!) : null,
+})
+
+export type AssetPage = ReturnType<typeof pageOf>
 
 export const assetsPage = createServerFn()
   .middleware([signedIn])
-  .validator(
-    z.object({
-      q: z.string().max(200).optional(),
-      model: z.string().max(100).optional(),
-      media: z.enum(OUTPUT_MEDIA).optional(),
-      page: z.number().int().min(1).max(10_000),
-    })
-  )
+  .validator(filter)
   .handler(async ({ context, data }) => {
-    const filter = {
-      query: data.q,
-      model: data.model,
-      media: data.media,
-      limit: PAGE,
-      offset: (data.page - 1) * PAGE,
-    }
+    const query = queryOf(data)
     const [rows, delivered, [counted]] = await db.batch([
-      listOutputs(context.user.id, filter),
+      listOutputs(context.user.id, query),
       modelsDeliveredQuery(context.user.id),
-      countOutputs(context.user.id, filter),
+      countOutputs(context.user.id, query),
     ])
     return {
-      assets: rows.map(assetView),
+      first: pageOf(rows),
       total: counted?.n ?? 0,
-      pageSize: PAGE,
       models: delivered.map((row) => row.model).sort(),
     }
   })
+
+export const moreAssets = createServerFn()
+  .middleware([signedIn])
+  .validator(filter.extend({ after: cursor }))
+  .handler(async ({ context, data: { after, ...data } }) =>
+    pageOf(await listOutputs(context.user.id, { ...queryOf(data), after }))
+  )
 
 export const assetDetail = createServerFn()
   .middleware([signedIn])

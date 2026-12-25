@@ -335,12 +335,12 @@ function ProvidersDrawer({
             return (
               <li
                 key={provider.id}
-                className="flex items-start justify-between gap-4 rounded-xl border border-border/80 bg-background/60 p-4"
+                className="flex items-start justify-between gap-4 rounded-xl border border-border bg-background/60 p-4"
               >
                 <div className="flex min-w-0 flex-col gap-1.5">
                   <div className="flex items-center gap-2">
                     <span className="font-medium text-foreground">{provider.name}</span>
-                    <span className="text-xs text-subtle-foreground tabular-nums">
+                    <span className="text-xs text-muted-foreground tabular-nums">
                       {active}/{own.length}
                     </span>
                   </div>
@@ -454,7 +454,7 @@ function ModelCard({
             {priceLine(model)}
           </span>
           <div className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-xs text-subtle-foreground">{providerName}</span>
+            <span className="truncate text-xs text-muted-foreground">{providerName}</span>
             {model.skill && (
               <Link
                 to="/skills/$skillName"
@@ -571,7 +571,7 @@ function Details({
   const controls = controlsOf(model.params)
   return (
     <div className="flex flex-col gap-6 p-4">
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/60 px-3 py-2">
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background/60 px-3 py-2">
         <span className="min-w-0 font-mono text-xs break-all text-muted-foreground">
           {model.id}
         </span>
@@ -585,7 +585,7 @@ function Details({
         <EntrySwitch kind="model" id={model.id} name={model.name} on={on} held={held} />
       </div>
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-border/60 pt-4 text-xs">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-border pt-4 text-xs">
         <dt className="text-muted-foreground">Maker</dt>
         <dd className="flex items-center justify-end gap-1.5 text-foreground">
           <ModelLogo maker={model.maker} />
@@ -596,7 +596,7 @@ function Details({
       </dl>
 
       {controls.length > 0 && (
-        <section className="flex flex-col gap-2.5 border-t border-border/60 pt-4">
+        <section className="flex flex-col gap-2.5 border-t border-border pt-4">
           <h3 className="text-xs font-medium text-muted-foreground">Parameters</h3>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-xs">
             {controls.map((control) => (
@@ -615,12 +615,12 @@ function Details({
         </section>
       )}
 
-      <section className="flex flex-col gap-2.5 border-t border-border/60 pt-4">
+      <section className="flex flex-col gap-2.5 border-t border-border pt-4">
         <h3 className="text-xs font-medium text-muted-foreground">List price</h3>
         <ListPrice model={model} />
       </section>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-4">
+      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
         <Button
           size="sm"
           render={

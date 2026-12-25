@@ -6,6 +6,7 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -26,13 +27,23 @@ import {
 import { Logo } from "@/components/app/logo"
 import { authClient } from "@/lib/auth-client"
 
-const NAV_ITEMS = [
-  { to: "/", label: "Overview", icon: LayoutDashboardIcon, exact: true },
-  { to: "/assets", label: "Assets", icon: ImagesIcon, exact: false },
-  { to: "/log", label: "Log", icon: ScrollTextIcon, exact: false },
-  { to: "/models", label: "Models", icon: BoxesIcon, exact: false },
-  { to: "/skills", label: "Skills", icon: BookOpenIcon, exact: false },
-  { to: "/connect", label: "Connect", icon: PlugIcon, exact: false },
+const NAV_GROUPS = [
+  {
+    label: "Activity",
+    items: [
+      { to: "/", label: "Overview", icon: LayoutDashboardIcon, exact: true },
+      { to: "/assets", label: "Assets", icon: ImagesIcon, exact: false },
+      { to: "/log", label: "Log", icon: ScrollTextIcon, exact: false },
+    ],
+  },
+  {
+    label: "MCP server",
+    items: [
+      { to: "/models", label: "Models", icon: BoxesIcon, exact: false },
+      { to: "/skills", label: "Skills", icon: BookOpenIcon, exact: false },
+      { to: "/connect", label: "Connect", icon: PlugIcon, exact: false },
+    ],
+  },
 ] as const
 
 export function AppSidebar({ email }: { email: string }) {
@@ -59,33 +70,36 @@ export function AppSidebar({ email }: { email: string }) {
       </SidebarHeader>
 
       <SidebarContent className="px-1.5 pt-2">
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {NAV_ITEMS.map((item) => {
-                const active = item.exact ? path === item.to : path.startsWith(item.to)
-                return (
-                  <SidebarMenuItem key={item.to}>
-                    <SidebarMenuButton
-                      isActive={active}
-                      render={<Link to={item.to} onClick={() => setOpenMobile(false)} />}
-                    >
-                      <item.icon />
-                      <span>{item.label}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {NAV_GROUPS.map((group) => (
+          <SidebarGroup key={group.label}>
+            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {group.items.map((item) => {
+                  const active = item.exact ? path === item.to : path.startsWith(item.to)
+                  return (
+                    <SidebarMenuItem key={item.to}>
+                      <SidebarMenuButton
+                        isActive={active}
+                        render={<Link to={item.to} onClick={() => setOpenMobile(false)} />}
+                      >
+                        <item.icon />
+                        <span>{item.label}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
 
       <SidebarFooter>
         <div className="flex items-center gap-2.5">
           <div
             aria-hidden="true"
-            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-medium text-foreground"
+            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-foreground"
           >
             {initial}
           </div>

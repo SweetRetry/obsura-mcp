@@ -11,21 +11,23 @@ import { Separator } from "@workspace/ui/components/separator"
 import { SidebarTrigger } from "@workspace/ui/components/sidebar"
 import { Fragment, type ReactNode } from "react"
 
+import { PAGE_WIDTH, type PageWidth } from "@/components/app/page-shell"
+
 type Crumb = { label: string; to?: string }
 
 export function PageHeader({
   crumbs,
   actions,
-  narrow = false,
+  width = "default",
 }: {
   crumbs: Crumb[]
   actions?: ReactNode
-  narrow?: boolean
+  width?: PageWidth
 }) {
   return (
-    <header className="sticky top-0 z-20 border-b border-border/70 bg-background/85 backdrop-blur-md">
+    <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
       <div
-        className={`mx-auto flex h-14 w-full items-center gap-3 px-4 sm:px-6 lg:px-8 ${narrow ? "max-w-4xl" : "max-w-6xl"}`}
+        className={`mx-auto flex h-14 w-full items-center gap-3 px-4 sm:px-6 lg:px-8 ${PAGE_WIDTH[width]}`}
       >
         <SidebarTrigger className="-ml-1.5" />
         <Separator

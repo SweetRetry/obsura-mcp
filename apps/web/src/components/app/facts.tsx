@@ -10,7 +10,7 @@ export function PromptFact({ prompt }: { prompt: string }) {
         <h2 className="text-xs font-medium text-muted-foreground">Prompt</h2>
         <CopyButton text={prompt} label="Copy prompt" />
       </div>
-      <div className="rounded-lg border border-border/70 bg-background/60 p-3">
+      <div className="rounded-lg border border-border bg-background/60 p-3">
         <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground">{prompt}</p>
       </div>
     </section>
@@ -19,7 +19,7 @@ export function PromptFact({ prompt }: { prompt: string }) {
 
 export function Facts({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-2.5 border-t border-border/60 pt-4">
+    <section className="flex flex-col gap-2.5 border-t border-border pt-4">
       {title && <h2 className="text-xs font-medium text-muted-foreground">{title}</h2>}
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-xs">{children}</dl>
     </section>

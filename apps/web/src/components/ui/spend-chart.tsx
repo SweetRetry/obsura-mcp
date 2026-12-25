@@ -83,7 +83,6 @@ export function SpendChart({ series, hourly }: { series: SpendBucket[]; hourly: 
         <ToggleGroup
           variant="segmented"
           size="sm"
-          spacing={0}
           value={[metric]}
           onValueChange={(value: string[]) => value[0] && setMetric(value[0] as Metric)}
           aria-label="Chart metric"
@@ -94,7 +93,7 @@ export function SpendChart({ series, hourly }: { series: SpendBucket[]; hourly: 
       </div>
 
       {!hasData ? (
-        <div className="flex h-56 items-center justify-center rounded-lg border border-dashed border-border/70 bg-background/40">
+        <div className="flex h-56 items-center justify-center rounded-lg border border-dashed border-border bg-background/40">
           <p className="text-xs text-muted-foreground">No usage recorded in this window.</p>
         </div>
       ) : (
@@ -175,7 +174,7 @@ export function SpendChart({ series, hourly }: { series: SpendBucket[]; hourly: 
                 tickFormatter={(value: number) => formatYAxis(value, "tasks")}
               />
               <ChartTooltip
-                cursor={{ fill: "var(--surface-2)", opacity: 0.45 }}
+                cursor={{ fill: "var(--muted)", opacity: 0.45 }}
                 content={({ active, payload }) => {
                   const row = payload?.[0]?.payload as SpendBucket | undefined
                   if (!active || !row) return null

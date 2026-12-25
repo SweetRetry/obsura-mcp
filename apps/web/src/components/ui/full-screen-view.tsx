@@ -87,7 +87,7 @@ export function FullScreenView({
         >
           <motion.div
             aria-hidden="true"
-            className="absolute inset-0 bg-black/75 backdrop-blur-md"
+            className="absolute inset-0 bg-black/50 backdrop-blur-xs"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -96,7 +96,7 @@ export function FullScreenView({
           />
 
           <motion.div
-            className="relative z-10 flex size-full max-w-[1520px] flex-col overflow-hidden bg-background shadow-2xl sm:rounded-2xl sm:border sm:border-border/80"
+            className="relative z-10 flex size-full max-w-[1520px] flex-col overflow-hidden bg-background shadow-2xl sm:rounded-2xl sm:border sm:border-border"
             initial={
               reducedMotion
                 ? { opacity: 0 }
@@ -117,13 +117,13 @@ export function FullScreenView({
             transition={reducedMotion ? { duration: 0.08 } : MODAL_SPRING}
           >
             <div className="size-full overflow-y-auto overscroll-contain lg:grid lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[minmax(0,1fr)_24.5rem]">
-              <header className="sticky top-0 z-10 flex h-13 shrink-0 items-center gap-2.5 border-b border-border/70 bg-card/95 px-4 backdrop-blur-md sm:px-5 lg:static lg:col-start-2 lg:border-l">
+              <header className="sticky top-0 z-10 flex h-13 shrink-0 items-center gap-2.5 border-b border-border bg-card/95 px-4 backdrop-blur-md sm:px-5 lg:static lg:col-start-2 lg:border-l">
                 <h1 id={titleId} className="sr-only">
                   {title}
                 </h1>
                 {meta}
                 {positionLabel && (
-                  <span className="text-xs text-subtle-foreground tabular-nums">
+                  <span className="text-xs text-muted-foreground tabular-nums">
                     {positionLabel}
                   </span>
                 )}
@@ -161,12 +161,12 @@ export function FullScreenView({
                 </Button>
               </header>
 
-              <div className="flex flex-col bg-sidebar p-4 sm:p-6 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:p-8">
+              <div className="flex flex-col bg-muted p-4 sm:p-6 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:p-8">
                 {children}
               </div>
 
               <motion.aside
-                className="flex flex-col gap-6 bg-card p-5 lg:col-start-2 lg:row-start-2 lg:overflow-y-auto lg:border-l lg:border-border/70"
+                className="flex flex-col gap-6 bg-card p-5 lg:col-start-2 lg:row-start-2 lg:overflow-y-auto lg:border-l lg:border-border"
                 initial={reducedMotion ? false : { opacity: 0, x: 12 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={reducedMotion ? { duration: 0 } : RAIL_TRANSITION}

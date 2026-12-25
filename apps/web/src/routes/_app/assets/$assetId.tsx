@@ -54,8 +54,8 @@ function AssetView() {
         </>
       }
       onPreload={(target) => router.preloadRoute(asset(target))}
-      onGo={(target) => void navigate({ ...asset(target), replace: true })}
-      onClosed={() => void navigate({ to: "/assets", search: true })}
+      onGo={(target) => void navigate({ ...asset(target), replace: true, resetScroll: false })}
+      onClosed={() => void navigate({ to: "/assets", search: true, resetScroll: false })}
     >
       <div className="flex flex-1 flex-col gap-5 lg:h-full">
         <div

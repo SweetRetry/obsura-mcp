@@ -36,7 +36,7 @@ export function OutputPlayer({
     )
   if (media === "audio")
     return (
-      <div className="flex size-full items-center rounded-lg border border-border/70 bg-card px-4">
+      <div className="flex size-full items-center rounded-lg border border-border bg-card px-4">
         <audio src={output.url} controls className="w-full">
           <track kind="captions" />
         </audio>
@@ -82,7 +82,7 @@ export function OutputCaption({ output, position }: { output: Output; position?:
 
 export function OutputNotes({ text, position }: { text: string; position?: number }) {
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-border/70 bg-card p-5">
+    <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-xs font-medium text-muted-foreground">
           {position ? `Output ${position} notes` : "Output notes"}

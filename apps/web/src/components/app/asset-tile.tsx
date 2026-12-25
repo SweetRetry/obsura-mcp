@@ -26,22 +26,20 @@ export function AssetTile({ asset, eager }: { asset: Asset; eager: boolean }) {
         <Placeholder>{media === "audio" ? <MusicIcon /> : <ImageOffIcon />}</Placeholder>
       )}
       {output.durationMs ? (
-        <span className="pointer-events-none absolute top-2 right-2 inline-flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-xs font-medium text-foreground tabular-nums">
+        <span className="pointer-events-none absolute top-2 right-2 inline-flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-xs font-medium text-primary-foreground tabular-nums">
           {media === "video" && <PlayIcon className="size-3" aria-hidden="true" />}
           {seconds(output.durationMs)}
         </span>
       ) : null}
       <span
-        className={`pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-0.5 bg-linear-to-t from-background/90 to-transparent px-3 pt-10 pb-2.5 transition-opacity duration-200 ${
+        className={`pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-0.5 px-3 pt-10 pb-2.5 ${
           media === "audio"
-            ? ""
-            : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+            ? "text-foreground"
+            : "bg-linear-to-t from-black/75 to-transparent text-primary-foreground opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
         }`}
       >
-        <span className="truncate text-xs font-medium text-foreground">
-          {prompt || modelName(model)}
-        </span>
-        <ModelLabel id={model} className="text-xs text-muted-foreground" />
+        <span className="truncate text-xs font-medium">{prompt || modelName(model)}</span>
+        <ModelLabel id={model} className="text-xs opacity-80" />
       </span>
     </>
   )
@@ -51,7 +49,7 @@ function Placeholder({ children }: { children: ReactNode }) {
   return (
     <span
       aria-hidden="true"
-      className="flex size-full items-center justify-center text-subtle-foreground [&_svg]:size-7"
+      className="flex size-full items-center justify-center text-muted-foreground [&_svg]:size-7"
     >
       {children}
     </span>

@@ -27,7 +27,7 @@ import { RefreshCwIcon, ScrollTextIcon, SearchXIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { z } from "zod"
 
-import { ALL, ModelFilter, pageParam, SearchFilter } from "@/components/app/list-filters"
+import { ALL, ModelFilter, SearchFilter } from "@/components/app/list-filters"
 import { ModelLabel } from "@/components/app/model-label"
 import { PageHeader } from "@/components/app/page-header"
 import { PageShell } from "@/components/app/page-shell"
@@ -37,6 +37,8 @@ import { useViewer, ViewerProvider } from "@/components/app/viewer-context"
 import { ago, titleOf, usd } from "@/lib/format"
 import { isOpen, type State, TASK_STATES } from "@/lib/task-states"
 import { tasksPage } from "@/server/tasks.functions"
+
+const pageParam = (page: number) => (page > 1 ? page : undefined)
 
 const search = z.object({
   q: z.string().optional(),
@@ -210,7 +212,7 @@ const deliveredOf = (task: Task) =>
 function TaskTable({ tasks }: { tasks: Task[] }) {
   const { captureOrigin } = useViewer()
   return (
-    <div className="overflow-hidden rounded-xl border border-border/80 bg-card">
+    <div className="overflow-hidden rounded-xl border border-border bg-card">
       <Table>
         <TableHeader>
           <TableRow>
@@ -233,6 +235,7 @@ function TaskTable({ tasks }: { tasks: Task[] }) {
                   to="/log/$taskId"
                   params={{ taskId: task.id }}
                   search
+                  resetScroll={false}
                   onClick={(event) => captureOrigin(event.currentTarget.closest("tr"))}
                   className="block truncate font-medium text-foreground outline-none after:absolute after:inset-0 focus-visible:underline"
                 >

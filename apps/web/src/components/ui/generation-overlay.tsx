@@ -152,7 +152,7 @@ const Flow = ({ reducedMotion, spec }: { reducedMotion: boolean; spec: FlowSpec 
         initial={{ rotate: spec.phaseA }}
         style={{
           background: `radial-gradient(circle at ${spec.focalA}, ${FLOW_A} 0%, transparent 45%)`,
-          mixBlendMode: "screen",
+          mixBlendMode: "multiply",
         }}
         transition={{
           duration: spec.spinA,
@@ -166,7 +166,7 @@ const Flow = ({ reducedMotion, spec }: { reducedMotion: boolean; spec: FlowSpec 
         initial={{ rotate: spec.phaseB }}
         style={{
           background: `radial-gradient(circle at ${spec.focalB}, ${FLOW_B} 0%, transparent 45%)`,
-          mixBlendMode: "screen",
+          mixBlendMode: "multiply",
         }}
         transition={{
           duration: spec.spinB,

@@ -12,7 +12,7 @@ export const STATE_LABEL: Record<State, string> = {
 }
 
 const DOT: Record<State, string> = {
-  queued: "bg-subtle-foreground",
+  queued: "bg-muted-foreground",
   running: "bg-primary",
   confirming: "bg-warning",
   succeeded: "bg-success",

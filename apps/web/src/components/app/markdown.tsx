@@ -41,17 +41,17 @@ const COMPONENTS: Components = {
     </a>
   ),
   code: ({ children }) => (
-    <code className="inline-block rounded-sm bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-foreground">
+    <code className="inline-block rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
       {children}
     </code>
   ),
   pre: ({ children }) => (
-    <pre className="overflow-x-auto rounded-lg border border-border/70 bg-sidebar p-4 font-mono text-xs leading-6 whitespace-pre-wrap text-foreground">
+    <pre className="overflow-x-auto rounded-lg border border-border bg-muted p-4 font-mono text-xs leading-6 whitespace-pre-wrap text-foreground">
       {children}
     </pre>
   ),
   table: ({ children }) => (
-    <div className="overflow-hidden rounded-lg border border-border/70">
+    <div className="overflow-hidden rounded-lg border border-border">
       <Table>{children}</Table>
     </div>
   ),

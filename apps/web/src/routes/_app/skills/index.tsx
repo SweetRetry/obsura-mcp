@@ -47,10 +47,10 @@ function SkillGroup({ title, skills }: { title: string; skills: Skill[] }) {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-2">
         <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <span className="text-xs text-subtle-foreground tabular-nums">{skills.length}</span>
+        <span className="text-xs text-muted-foreground tabular-nums">{skills.length}</span>
       </CardHeader>
       <CardContent className="px-0 pb-0">
-        <ul className="divide-y divide-border/60">
+        <ul className="divide-y divide-border">
           {skills.map((skill) => (
             <li key={skill.name}>
               <SkillRow skill={skill} />
@@ -69,7 +69,7 @@ function SkillRow({ skill }: { skill: Skill }) {
     <Link
       to="/skills/$skillName"
       params={{ skillName: skill.name }}
-      className="flex gap-3 px-5 py-4 transition-colors hover:bg-surface-2/45"
+      className="flex gap-3 px-5 py-4 transition-colors hover:bg-muted/50"
     >
       <span className="flex h-5 items-center text-muted-foreground">
         {maker ? (
@@ -84,7 +84,7 @@ function SkillRow({ skill }: { skill: Skill }) {
           {skill.description}
         </span>
         {users.length > 0 && (
-          <span className="text-xs text-subtle-foreground">
+          <span className="text-xs text-muted-foreground">
             {users.map((model) => model.name).join(", ")}
           </span>
         )}

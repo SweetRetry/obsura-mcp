@@ -55,7 +55,7 @@ function Consent() {
   }
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-sidebar p-6">
+    <main className="flex min-h-svh items-center justify-center bg-muted p-6">
       <Card className="w-full max-w-md">
         <CardHeader className="gap-3">
           <Logo className="size-8" />
@@ -74,7 +74,7 @@ function Consent() {
             <li>Read generation history and cost reports.</li>
           </ul>
 
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border border-border/70 bg-background/60 p-3 text-xs">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border border-border bg-background/60 p-3 text-xs">
             <dt className="text-muted-foreground">Callback</dt>
             <dd className="truncate text-right font-mono text-foreground">
               {hostOf(search.redirect_uri) ?? "unknown"}

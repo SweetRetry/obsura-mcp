@@ -1,5 +1,5 @@
 import { generationTask } from "@db/schema"
-import { and, count, db, desc, eq, gte, lt, or, sql, sum } from "void/db"
+import { and, count, db, desc, eq, gte, lt, lte, or, sql, sum } from "void/db"
 
 import type { OutputMedia } from "@/lib/output-media"
 
@@ -93,18 +93,33 @@ export const listTasks = (userId: string, filter: TaskFilter) =>
 export const countTasks = (userId: string, filter: TaskFilter) =>
   db.select({ n: count() }).from(generationTask).where(matching(userId, filter))
 
-export type OutputFilter = Omit<TaskFilter, "state"> & {
+export type OutputCursor = { createdAt: number; taskId: string; run: number; file: number }
+
+export type OutputFilter = Omit<TaskFilter, "state" | "offset"> & {
   id?: string
   media?: OutputMedia
+  after?: OutputCursor
 }
 
 const eachRun = sql`json_each(${generationTask.runStates}) as each_run`
 const eachFile = sql`json_each(each_run.value, '$.stored') as each_file`
 const storedFile = sql`each_file.value`.mapWith((json: string) => JSON.parse(json) as Stored)
 
-const matchingOutputs = (userId: string, { id, media, ...filter }: OutputFilter) =>
+const afterCursor = ({ createdAt, taskId, run, file }: OutputCursor) => {
+  const at = new Date(createdAt)
+  return and(
+    lte(generationTask.createdAt, at),
+    or(
+      lt(generationTask.createdAt, at),
+      sql`(${generationTask.id}, each_run.key, each_file.key) > (${taskId}, ${run}, ${file})`
+    )
+  )
+}
+
+const matchingOutputs = (userId: string, { id, media, after, ...filter }: OutputFilter) =>
   and(
     matching(userId, filter),
+    after && afterCursor(after),
     id ? sql`each_file.value ->> '$.id' = ${id}` : undefined,
     media ? sql`each_file.value ->> '$.mime' like ${`${media}/%`}` : undefined
   )
@@ -116,6 +131,8 @@ export const listOutputs = (userId: string, filter: OutputFilter) =>
       model: generationTask.model,
       prompt: generationTask.prompt,
       createdAt: generationTask.createdAt,
+      run: sql<number>`each_run.key`.as("run"),
+      position: sql<number>`each_file.key`.as("position"),
       file: storedFile.as("file"),
     })
     .from(generationTask)
@@ -129,7 +146,6 @@ export const listOutputs = (userId: string, filter: OutputFilter) =>
       sql`each_file.key`
     )
     .limit(filter.limit ?? 1)
-    .offset(filter.offset ?? 0)
 
 export const countOutputs = (userId: string, filter: OutputFilter) =>
   db
@@ -147,15 +163,22 @@ export const modelsDeliveredQuery = (userId: string) =>
     .innerJoin(eachFile, sql`true`)
     .where(eq(generationTask.userId, userId))
 
-export const assetView = ({
-  file,
-  createdAt,
-  ...task
-}: Awaited<ReturnType<typeof listOutputs>>[number]) => ({
+type OutputRow = Awaited<ReturnType<typeof listOutputs>>[number]
+
+export const assetView = ({ taskId, model, prompt, createdAt, file }: OutputRow) => ({
   id: file.id,
-  ...task,
+  taskId,
+  model,
+  prompt,
   createdAt: createdAt.toISOString(),
   output: outputView(file),
+})
+
+export const outputCursor = (row: OutputRow): OutputCursor => ({
+  createdAt: row.createdAt.getTime(),
+  taskId: row.taskId,
+  run: row.run,
+  file: row.position,
 })
 
 const day = sql<string>`strftime('%Y-%m-%d', ${generationTask.createdAt} / 1000, 'unixepoch')`

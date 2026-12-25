@@ -13,7 +13,6 @@ export function RangePicker({
     <ToggleGroup
       variant="segmented"
       size="sm"
-      spacing={0}
       value={[String(days)]}
       onValueChange={(value: string[]) => value[0] && onChange(Number(value[0]))}
       aria-label="Time range"

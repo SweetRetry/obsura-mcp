@@ -27,7 +27,7 @@ export function Thumb({
 
   if (pending && !first) {
     return (
-      <div className={`relative overflow-hidden rounded-lg bg-sidebar ${className}`}>
+      <div className={`relative overflow-hidden rounded-lg bg-muted ${className}`}>
         <GenerationOverlay id={id} pending />
       </div>
     )
@@ -46,7 +46,7 @@ export function Thumb({
 
   return (
     <div
-      className={`relative flex items-center justify-center overflow-hidden rounded-lg bg-sidebar text-subtle-foreground ${className}`}
+      className={`relative flex items-center justify-center overflow-hidden rounded-lg bg-muted text-muted-foreground ${className}`}
     >
       {isImage && first && !unshown ? (
         <img
@@ -60,7 +60,7 @@ export function Thumb({
         <Icon className="size-1/3 max-w-7" aria-hidden="true" />
       )}
       {count > 1 && (
-        <span className="pointer-events-none absolute right-1.5 bottom-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-xs font-medium text-foreground tabular-nums backdrop-blur-xs">
+        <span className="pointer-events-none absolute right-1.5 bottom-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-xs font-medium text-primary-foreground tabular-nums">
           {count}
         </span>
       )}

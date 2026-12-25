@@ -13,8 +13,6 @@ import { ModelLabel } from "@/components/app/model-label"
 
 export const ALL = "all"
 
-export const pageParam = (page: number) => (page > 1 ? page : undefined)
-
 export function SearchFilter({
   value,
   label,

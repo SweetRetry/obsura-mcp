@@ -166,13 +166,13 @@ function ConsoleOverview() {
                   </Button>
                 </div>
               ) : (
-                <ul className="divide-y divide-border/60">
+                <ul className="divide-y divide-border">
                   {recent.map((task) => (
                     <li key={task.id}>
                       <Link
                         to="/log/$taskId"
                         params={{ taskId: task.id }}
-                        className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-surface-2/45"
+                        className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-muted/50"
                       >
                         <Thumb
                           id={task.id}
@@ -189,7 +189,7 @@ function ConsoleOverview() {
                           <div className="mt-0.5 flex items-center justify-between gap-2">
                             <ModelLabel id={task.model} className="text-xs text-muted-foreground" />
                             {task.state === "succeeded" ? (
-                              <span className="shrink-0 text-xs text-subtle-foreground tabular-nums">
+                              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                                 {ago(task.createdAt)}
                               </span>
                             ) : (
@@ -225,7 +225,7 @@ function ConsoleOverview() {
                     </span>
                   )}
                 </div>
-                <ArrowUpRightIcon className="size-4 shrink-0 text-subtle-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                <ArrowUpRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </CardContent>
             </Card>
           </Link>
@@ -242,7 +242,7 @@ function ConsoleOverview() {
                     {platform.activeClients} authorized
                   </span>
                 </div>
-                <ArrowUpRightIcon className="size-4 shrink-0 text-subtle-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                <ArrowUpRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </CardContent>
             </Card>
           </Link>
@@ -306,14 +306,14 @@ function ConsoleOverview() {
                           >
                             <ModelSwatch index={index} />
                             <ModelLabel id={row.model} />
-                            <ArrowUpRightIcon className="size-3.5 text-subtle-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                            <ArrowUpRightIcon className="size-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
                           </Link>
                         </TableCell>
                         <TableCell className="hidden sm:table-cell">
                           {spec ? (
                             <Badge variant="outline">{MODALITY_LABEL[spec.modality]}</Badge>
                           ) : (
-                            <span className="text-xs text-subtle-foreground">—</span>
+                            <span className="text-xs text-muted-foreground">—</span>
                           )}
                         </TableCell>
                         <TableCell className="hidden md:table-cell">
@@ -325,7 +325,7 @@ function ConsoleOverview() {
                         <TableCell className="hidden text-right font-mono text-xs tabular-nums sm:table-cell">
                           <span
                             className={
-                              row.failed > 0 ? "text-destructive" : "text-subtle-foreground"
+                              row.failed > 0 ? "text-destructive" : "text-muted-foreground"
                             }
                           >
                             {row.failed}
@@ -348,7 +348,7 @@ function ConsoleOverview() {
           </Card>
         )}
 
-        <p className="text-xs text-subtle-foreground">
+        <p className="text-xs text-muted-foreground">
           Estimated from catalog list prices. Not a provider invoice.
         </p>
       </PageShell>
@@ -364,7 +364,7 @@ function MetricCard({ label, value, note }: { label: string; value: string; note
         <span className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">
           {value}
         </span>
-        <span className="text-xs text-subtle-foreground tabular-nums">{note}</span>
+        <span className="text-xs text-muted-foreground tabular-nums">{note}</span>
       </CardContent>
     </Card>
   )

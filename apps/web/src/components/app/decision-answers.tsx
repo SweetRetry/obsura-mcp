@@ -93,7 +93,7 @@ export function DecisionAnswers({
         return (
           <section
             key={key}
-            className="flex flex-col gap-4 rounded-xl border border-border/70 bg-card p-5"
+            className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5"
           >
             <header className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 flex-col gap-1">
