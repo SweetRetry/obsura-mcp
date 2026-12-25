@@ -1,5 +1,5 @@
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router"
-import { models } from "@workspace/model-providers"
+import { createFileRoute, Link, linkOptions, useRouter } from "@tanstack/react-router"
+import { assetGuides, models } from "@workspace/model-providers"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -57,16 +57,27 @@ function guideTitle(guide: string, fallback: string) {
   return heading ? heading.replace(/\s+prompt guide$/i, "") : fallback
 }
 
-function uniqueGuides() {
+function modelGuides() {
   const seen = new Set<string>()
   return models.flatMap((model) => {
     if (!model.guide || seen.has(model.guide)) return []
     seen.add(model.guide)
-    return [{ id: model.id, title: guideTitle(model.guide, model.name) }]
+    return [
+      {
+        title: guideTitle(model.guide, model.name),
+        link: linkOptions({ to: "/models/$modelId/guide", params: { modelId: model.id } }),
+      },
+    ]
   })
 }
 
-const GUIDES = uniqueGuides()
+const GUIDES = [
+  ...assetGuides.map(({ id, name }) => ({
+    title: name,
+    link: linkOptions({ to: "/guides/$guideId", params: { guideId: id } }),
+  })),
+  ...modelGuides(),
+]
 
 export const Route = createFileRoute("/_app/connect")({
   staleTime: 30_000,
@@ -83,7 +94,6 @@ function Connect() {
     null,
     2
   )
-  const guides = GUIDES
 
   return (
     <>
@@ -228,35 +238,32 @@ function Connect() {
             </CardContent>
           </Card>
 
-          {guides.length > 0 && (
-            <Card className="h-fit">
-              <CardHeader>
-                <CardTitle className="text-sm font-medium">Prompt guides</CardTitle>
-              </CardHeader>
-              <CardContent className="px-0 pb-0">
-                <ul className="divide-y divide-border/60">
-                  {guides.map((guide) => (
-                    <li key={guide.id}>
-                      <Link
-                        to="/models/$modelId/guide"
-                        params={{ modelId: guide.id }}
-                        className="group flex items-center justify-between gap-2 px-5 py-3 text-sm text-foreground transition-colors hover:bg-surface-2/45"
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          <BookOpenIcon
-                            className="size-3.5 text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                          <span>{guide.title}</span>
-                        </span>
-                        <ArrowUpRightIcon className="size-3.5 text-subtle-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          )}
+          <Card className="h-fit">
+            <CardHeader>
+              <CardTitle className="text-sm font-medium">Prompt guides</CardTitle>
+            </CardHeader>
+            <CardContent className="px-0 pb-0">
+              <ul className="divide-y divide-border/60">
+                {GUIDES.map((guide) => (
+                  <li key={guide.title}>
+                    <Link
+                      {...guide.link}
+                      className="group flex items-center justify-between gap-2 px-5 py-3 text-sm text-foreground transition-colors hover:bg-surface-2/45"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <BookOpenIcon
+                          className="size-3.5 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                        <span>{guide.title}</span>
+                      </span>
+                      <ArrowUpRightIcon className="size-3.5 text-subtle-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
         </div>
       </PageShell>
     </>

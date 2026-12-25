@@ -21,6 +21,7 @@ import { Route as AppModelsRouteImport } from './routes/_app/models'
 import { Route as AppTasksRouteRouteImport } from './routes/_app/tasks/route'
 import { Route as DevSignInRouteImport } from './routes/dev/sign-in'
 import { Route as FFileRouteImport } from './routes/f/$file'
+import { Route as AppGuidesGuideIdRouteImport } from './routes/_app/guides.$guideId'
 import { Route as AppTasksTaskIdRouteImport } from './routes/_app/tasks/$taskId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AppModelsModelIdGuideRouteImport } from './routes/_app/models_.$modelId.guide'
@@ -84,6 +85,11 @@ const FFileRoute = FFileRouteImport.update({
   path: '/f/$file',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppGuidesGuideIdRoute = AppGuidesGuideIdRouteImport.update({
+  id: '/guides/$guideId',
+  path: '/guides/$guideId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTasksTaskIdRoute = AppTasksTaskIdRouteImport.update({
   id: '/$taskId',
   path: '/$taskId',
@@ -112,6 +118,7 @@ export interface FileRoutesByFullPath {
   '/models': typeof AppModelsRoute
   '/dev/sign-in': typeof DevSignInRoute
   '/f/$file': typeof FFileRoute
+  '/guides/$guideId': typeof AppGuidesGuideIdRoute
   '/tasks/$taskId': typeof AppTasksTaskIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/models/$modelId/guide': typeof AppModelsModelIdGuideRoute
@@ -128,6 +135,7 @@ export interface FileRoutesByTo {
   '/dev/sign-in': typeof DevSignInRoute
   '/f/$file': typeof FFileRoute
   '/': typeof AppIndexRoute
+  '/guides/$guideId': typeof AppGuidesGuideIdRoute
   '/tasks/$taskId': typeof AppTasksTaskIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/models/$modelId/guide': typeof AppModelsModelIdGuideRoute
@@ -146,6 +154,7 @@ export interface FileRoutesById {
   '/dev/sign-in': typeof DevSignInRoute
   '/f/$file': typeof FFileRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/guides/$guideId': typeof AppGuidesGuideIdRoute
   '/_app/tasks/$taskId': typeof AppTasksTaskIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_app/models_/$modelId/guide': typeof AppModelsModelIdGuideRoute
@@ -164,6 +173,7 @@ export interface FileRouteTypes {
     | '/models'
     | '/dev/sign-in'
     | '/f/$file'
+    | '/guides/$guideId'
     | '/tasks/$taskId'
     | '/api/auth/$'
     | '/models/$modelId/guide'
@@ -180,6 +190,7 @@ export interface FileRouteTypes {
     | '/dev/sign-in'
     | '/f/$file'
     | '/'
+    | '/guides/$guideId'
     | '/tasks/$taskId'
     | '/api/auth/$'
     | '/models/$modelId/guide'
@@ -197,6 +208,7 @@ export interface FileRouteTypes {
     | '/dev/sign-in'
     | '/f/$file'
     | '/_app/'
+    | '/_app/guides/$guideId'
     | '/_app/tasks/$taskId'
     | '/api/auth/$'
     | '/_app/models_/$modelId/guide'
@@ -299,6 +311,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FFileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/guides/$guideId': {
+      id: '/_app/guides/$guideId'
+      path: '/guides/$guideId'
+      fullPath: '/guides/$guideId'
+      preLoaderRoute: typeof AppGuidesGuideIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/tasks/$taskId': {
       id: '/_app/tasks/$taskId'
       path: '/$taskId'
@@ -341,6 +360,7 @@ interface AppRouteChildren {
   AppCostsRoute: typeof AppCostsRoute
   AppModelsRoute: typeof AppModelsRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppGuidesGuideIdRoute: typeof AppGuidesGuideIdRoute
   AppModelsModelIdGuideRoute: typeof AppModelsModelIdGuideRoute
 }
 
@@ -350,6 +370,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCostsRoute: AppCostsRoute,
   AppModelsRoute: AppModelsRoute,
   AppIndexRoute: AppIndexRoute,
+  AppGuidesGuideIdRoute: AppGuidesGuideIdRoute,
   AppModelsModelIdGuideRoute: AppModelsModelIdGuideRoute,
 }
 

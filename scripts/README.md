@@ -5,7 +5,7 @@ Repo tooling. Common operations are exposed as root `package.json` scripts, so C
 | Script                | Entry point         | Purpose                                                                                                  |
 | :-------------------- | :------------------ | :------------------------------------------------------------------------------------------------------- |
 | `agent-skills.js`     | `pnpm skills:check` | Check the copied skills in `.agents/skills` against their sources; `skills:update` rewrites them         |
-| `guides-check.js`     | `pnpm guides:check` | Check each model prompt guide's line and estimated token budget (warn >200 / 2000, fail >500 / 5000)     |
+| `guides-check.js`     | `pnpm guides:check` | Check each guide's line and estimated token budget (warn >200 / 2000, fail >500 / 5000)                  |
 | `lint-no-comments.js` | `pnpm lint`         | Oxlint JS plugin (`obsura/no-comments`) that forbids all comments in linted source files                 |
 | `rules/zod-v4/`       | `pnpm zod:check`    | Reject Zod v3 APIs that v4 deprecated or removed                                                         |
 | `rules/stream-media/` | `pnpm stream:check` | Reject whole-body reads (`.json()`, `.arrayBuffer()` and the like) in generation code; media must stream |
