@@ -25,10 +25,13 @@ import {
 const REQUEST_MS = 8 * 60_000
 const REFERENCE_MS = 120_000
 const ERROR_BYTES = 64 * 1024
+const NEVER_CONNECTED = new Set([521, 523, 525, 526])
 
 export type Sent = Outcome | { state: "unknown"; reason: string }
 
-type Answer = { ok: unknown; files: StoredFile[] } | Sent
+type Unreached = { state: "unreached"; reason: string }
+
+type Answer = { ok: unknown; files: StoredFile[] } | Sent | Unreached
 
 const keyOf = (keyEnv: string) =>
   ({
@@ -160,6 +163,11 @@ async function send(
     warn("provider.unanswered", { ...fields, ms: Date.now() - started, error: String(error) })
     return { state: "unknown", reason: String(error) }
   }
+  if (NEVER_CONNECTED.has(response.status)) {
+    const reason = await errorOf(response)
+    warn("provider.unreached", { ...fields, status: response.status, reason })
+    return { state: "unreached", reason: `${provider.name} could not be reached: ${reason}` }
+  }
   if (response.status >= 500 || response.status === 429) {
     const reason = await errorOf(response)
     warn("provider.busy", { ...fields, status: response.status, reason })
@@ -212,6 +220,8 @@ async function settled(outcome: Outcome, files: StoredFile[]): Promise<Outcome> 
 export async function submitRun(model: Model, input: ResolvedInput, taskId: string): Promise<Sent> {
   const adapter = apiOf(model)
   const answer = await send(model, adapter.submit(model, input), taskId, adapter.base64Paths ?? [])
+  if ("state" in answer && answer.state === "unreached")
+    return { state: "failed", reason: answer.reason }
   return "ok" in answer ? settled(adapter.read(answer.ok), answer.files) : answer
 }
 
@@ -224,5 +234,7 @@ export async function pollRun(model: Model, taskId: string, providerTask: string
     taskId,
     adapter.base64Paths ?? []
   )
+  if ("state" in answer && answer.state === "unreached")
+    return { state: "unknown", reason: answer.reason }
   return "ok" in answer ? settled(adapter.poll.read(answer.ok), answer.files) : answer
 }

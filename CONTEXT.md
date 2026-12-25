@@ -14,7 +14,7 @@
 - **Cost.** The list price of the runs that delivered, or the tokens or seconds the provider reported times their price (`cost_usd`). Not an invoice.
 - **Auto-approve limit.** The quote total at or under which an Admin's batch runs without a confirmation, $0.30 unless changed on the Connect page. A batch whose quote is unknown always asks, and a client that can't show a confirmation is refused. _Avoid_: threshold, budget.
 - **Grant.** Leave for one MCP client to skip confirmations for an hour, until what it submitted in that hour reaches $5, counting a finished task at its cost and an open one at its quote. Given in a confirmation, ended on the Connect page or by revoking the client. _Avoid_: allowance, session.
-- **Lost run.** A run whose outcome is unknown (timeout, 5xx, worker died). The provider may have billed it; the audit counts it as possibly billed.
+- **Lost run.** A run whose outcome is unknown (timeout, 5xx, worker died). The provider may have billed it; the audit counts it as possibly billed. A submit that never connected (521, 523, 525, 526) is a plain failure, not a lost run.
 - **Confirming.** A task with a lost run whose provider task may still deliver; it keeps polling for 24 hours.
 - **Admin.** An account signed in with a Google address listed in `ADMIN_EMAILS`. Each admin has its own tasks, costs and MCP clients; the Models switches are shared. MCP clients act for an admin after it consents.
 - **Maker.** The company that built a model (OpenAI, Google, ByteDance), set as `maker` on its catalog entry and shown as a logo beside the model's name. Not the provider whose API serves it: Tu-zi serves models from several makers. _Avoid_: vendor, brand.
