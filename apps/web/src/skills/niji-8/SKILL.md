@@ -10,7 +10,7 @@ Checked 2026-12-16 against the official Midjourney docs and on the live channel.
 ## Which Midjourney model
 
 - **Niji 8** is for anime, manga and Eastern illustration, character art and simple multi-panel comic pages.
-- **Midjourney V9** is for everything else, and for any image that needs long text in it, a long prompt or `--thinking`.
+- **Midjourney V9** is for everything else, including 3D anime and game CG, and for any image that needs long text in it, a long prompt or `--thinking`.
 - Each model sets its own version. A prompt with `--v`, `--version` or `--niji` is refused: pick the other model instead.
 
 ## Version

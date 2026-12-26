@@ -10,7 +10,7 @@ Checked 2026-12-16 against the official Midjourney docs and on the live channel.
 ## Which Midjourney model
 
 - **Niji 8** is for anime, manga and Eastern illustration, character art and simple multi-panel comic pages.
-- **Midjourney V9** is for everything else, and for any image that needs long text in it, a long prompt or `--thinking`.
+- **Midjourney V9** is for everything else, including 3D anime and game CG, and for any image that needs long text in it, a long prompt or `--thinking`.
 - Each model sets its own version. A prompt with `--v`, `--version` or `--niji` is refused: pick the other model instead.
 
 ## Version
@@ -34,6 +34,8 @@ Checked 2026-12-16 against the official Midjourney docs and on the live channel.
 - Cover what matters from subject, medium, environment, lighting, color, mood and composition.
 - Use specific words and exact counts: "three cats", not "cats".
 - Say what should be there. Put exclusions in `--no`.
+- Start without `--raw` and `--s`, and add one when the look or a result calls for it. `--raw` is not a default for control: on a stylized character sheet at `--s 500`, adding it made no visible difference to the style (2026-12-26).
+- High `--s` adds ornament and contrast. At 500, character sheets often got fake captions despite `--no text`, so lower it when a clean image matters more.
 - For text in the image, put it in double quotes. If it misrenders, add `--thinking` or `--raw`, or lower `--s`.
 
 ## Parameters
