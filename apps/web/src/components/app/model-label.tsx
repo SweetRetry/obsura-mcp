@@ -3,7 +3,6 @@ import bytedance from "@lobehub/icons-static-svg/icons/bytedance.svg?url"
 import google from "@lobehub/icons-static-svg/icons/google.svg?url"
 import kling from "@lobehub/icons-static-svg/icons/kling.svg?url"
 import midjourney from "@lobehub/icons-static-svg/icons/midjourney.svg?url"
-import minimax from "@lobehub/icons-static-svg/icons/minimax.svg?url"
 import openai from "@lobehub/icons-static-svg/icons/openai.svg?url"
 import suno from "@lobehub/icons-static-svg/icons/suno.svg?url"
 import { type Maker, modelOf } from "@workspace/model-providers"
@@ -16,7 +15,6 @@ export const MAKERS: Record<Maker, { name: string; logo: string }> = {
   openai: { name: "OpenAI", logo: openai },
   google: { name: "Google", logo: google },
   midjourney: { name: "Midjourney", logo: midjourney },
-  minimax: { name: "MiniMax", logo: minimax },
   suno: { name: "Suno", logo: suno },
   bytedance: { name: "ByteDance", logo: bytedance },
   alibaba: { name: "Alibaba", logo: alibaba },

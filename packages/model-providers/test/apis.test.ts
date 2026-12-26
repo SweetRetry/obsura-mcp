@@ -50,8 +50,8 @@ describe("input", () => {
       { path: "params.duration", message: "GPT Image 2 has no duration control" },
       { path: "params.quality", message: "must be one of low, medium, high" },
     ])
-    expect(issuesOf(model("Seedance 2.0"), { prompt: "a cat", params: { duration: 20 } })).toEqual([
-      { path: "params.duration", message: "must be between 4 and 15" },
+    expect(issuesOf(model("Seedance 2.5"), { prompt: "a cat", params: { duration: 35 } })).toEqual([
+      { path: "params.duration", message: "must be between 4 and 30" },
     ])
   })
 
@@ -61,15 +61,15 @@ describe("input", () => {
       { path: "references.0", message: "Seedream 5.5 does not support mask-edit" },
     ])
     const last = { role: "last-frame", url: "https://r/l.png", mime: "image/png" } as const
-    expect(issuesOf(model("Seedance 2.0"), { prompt: "a cat", references: [last] })).toEqual([
+    expect(issuesOf(model("Seedance 2.5"), { prompt: "a cat", references: [last] })).toEqual([
       { path: "references", message: "a last frame needs a first frame" },
     ])
     const clip = { role: "reference", url: "https://r/c.mp4", mime: "video/mp4" } as const
     const first = { role: "first-frame", url: "https://r/f.png", mime: "image/png" } as const
-    expect(issuesOf(model("MiniMax-H3"), { prompt: "a cat", references: [first, clip] })).toEqual([
-      { path: "references", message: "MiniMax-H3 takes frames or references, not both" },
+    expect(issuesOf(model("HappyWan"), { prompt: "a cat", references: [first, clip] })).toEqual([
+      { path: "references", message: "HappyWan takes frames or references, not both" },
     ])
-    expect(issuesOf(model("Seedance 2.0"), { prompt: "a cat", references: [first, clip] })).toEqual(
+    expect(issuesOf(model("Seedance 2.5"), { prompt: "a cat", references: [first, clip] })).toEqual(
       []
     )
     expect(issuesOf(model("Midjourney V9"), { prompt: "a cat", references: [clip] })).toEqual([
@@ -111,13 +111,13 @@ describe("one product input, each provider's spelling", () => {
 
   it("sends Seedance the ratio it defaults to, adaptive, which follows a first frame's shape", () => {
     const frame = { role: "first-frame", url: "https://r/f.png", mime: "image/png" } as const
-    expect(callFor(model("Seedance 2.0 Fast"), { prompt: "a cat", references: [frame] })).toEqual({
+    expect(callFor(model("Seedance 2.5 Flash"), { prompt: "a cat", references: [frame] })).toEqual({
       method: "POST",
       path: "/contents/generations/tasks",
       body: {
         kind: "json",
         value: {
-          model: "doubao-seedance-2-0-fast-260128",
+          model: "doubao-seedance-2-5-flash-261115",
           content: [
             { type: "text", text: "a cat" },
             { type: "image_url", image_url: { url: "https://r/f.png" }, role: "first_frame" },
@@ -206,19 +206,15 @@ describe("one product input, each provider's spelling", () => {
       path: "/mj/submit/imagine",
       body: { kind: "json", value: { prompt: "https://r/g.png a cat --ar 16:9 --v 9" } },
     })
-    expect(callFor(model("Niji 8"), { prompt: "an anime cat --video" })).toMatchObject({
-      body: { value: { prompt: "an anime cat --video --niji 8" } },
-    })
   })
 
   it("refuses a Midjourney version in the prompt and product controls", () => {
     const refusal = {
       path: "prompt",
-      message:
-        "Niji 8 sets its own version, so drop --v, --version and --niji or pick another Midjourney model",
+      message: "Midjourney V9 sets its own version, so drop --v, --version and --niji",
     }
-    expect(issuesOf(model("Niji 8"), { prompt: "a cat --v 9" })).toEqual([refusal])
-    expect(issuesOf(model("Niji 8"), { prompt: "a cat --niji 7" })).toEqual([refusal])
+    expect(issuesOf(model("Midjourney V9"), { prompt: "a cat --v 9" })).toEqual([refusal])
+    expect(issuesOf(model("Midjourney V9"), { prompt: "a cat --niji 7" })).toEqual([refusal])
     expect(issuesOf(model("Midjourney V9"), wide)).toEqual([
       { path: "params.aspectRatio", message: "Midjourney V9 has no aspectRatio control" },
     ])
@@ -422,7 +418,7 @@ describe("every provider's answer, one result shape", () => {
   })
 
   it("follows a Seedance task from submit to video, with the tokens it billed", () => {
-    const api = apiOf(model("Seedance 2.0"))
+    const api = apiOf(model("Seedance 2.5"))
     expect(api.read({ id: "cgt-1" })).toEqual({ state: "pending", taskId: "cgt-1" })
     expect(api.poll?.call("cgt-1")).toEqual({
       method: "GET",

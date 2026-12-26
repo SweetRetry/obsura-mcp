@@ -76,7 +76,7 @@ describe("price", () => {
   })
 
   it("bills Midjourney per task, whatever it delivers", () => {
-    expect(costOf(named("Niji 8"), {}, { runs: 1, outputs: 4 })).toBeCloseTo(cny(0.15))
+    expect(costOf(named("Midjourney V9"), {}, { runs: 1, outputs: 4 })).toBeCloseTo(cny(0.15))
   })
 
   it("quotes a Seedance clip by its estimated tokens, and costs what Ark reports", () => {
@@ -128,9 +128,8 @@ describe("price", () => {
     ).toBeNull()
   })
 
-  it("keeps Seedance 2.0 Fast and Mini at their own published rates", () => {
-    const rate = (name: string) => priceOf(named(name), { resolution: "720p" })?.amount
-    expect([rate("Seedance 2.0 Fast"), rate("Seedance 2.0 Mini")]).toEqual([37, 23])
+  it("keeps Seedance 2.5 Flash at its own published rate", () => {
+    expect(priceOf(named("Seedance 2.5 Flash"), { resolution: "720p" })?.amount).toBe(46)
   })
 
   it("bills Lyria 4 per run at $0.10 for both MP3 and WAV", () => {

@@ -151,7 +151,7 @@ export function resolveInput(model: Model, input: GenerationInput): Checked<Reso
   if (model.api === "midjourney" && namesMidjourneyVersion.test(prompt))
     issues.push({
       path: "prompt",
-      message: `${model.name} sets its own version, so drop --v, --version and --niji or pick another Midjourney model`,
+      message: `${model.name} sets its own version, so drop --v, --version and --niji`,
     })
 
   const given = input.params ?? {}

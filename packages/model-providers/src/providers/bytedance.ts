@@ -47,23 +47,20 @@ type SeedanceFamily = {
   id: string
   name: string
   resolutions: Resolution[]
-  maxDuration: number
   maxReferences: number
   rates: ByResolution
   videoInRates: ByResolution
-  taskTypes: boolean
-  skill: string
 }
 
 function seedance(family: SeedanceFamily): Model[] {
-  const { id, name, resolutions, maxDuration, maxReferences, taskTypes, skill } = family
+  const { id, name, resolutions, maxReferences } = family
   const shared = {
     provider: "bytedance",
     maker: "bytedance",
     modality: "video",
     api: "ark-video",
     maxReferences,
-    skill,
+    skill: "seedance-2-5",
   } as const
   const controls = {
     resolution: { options: resolutions, default: "720p" },
@@ -81,7 +78,6 @@ function seedance(family: SeedanceFamily): Model[] {
       "first-last-frame",
       "reference-to-video",
       "video-extend",
-      ...(taskTypes ? [] : (["video-edit"] as const)),
       "web-search",
     ],
     params: {
@@ -90,11 +86,10 @@ function seedance(family: SeedanceFamily): Model[] {
         options: ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9", "adaptive"],
         default: "adaptive",
       },
-      duration: { min: 4, max: maxDuration, step: 1, default: 5 },
+      duration: { min: 4, max: 30, step: 1, default: 5 },
     },
     price: seedancePrice(family.rates, family.videoInRates),
   }
-  if (!taskTypes) return [plain]
   const edit: Model = {
     ...shared,
     id: `${id}:edit`,
@@ -149,56 +144,17 @@ export const bytedanceModels: Model[] = [
     id: "doubao-seedance-2-5-260628",
     name: "Seedance 2.5",
     resolutions: ["480p", "720p", "1080p", "4K"],
-    maxDuration: 30,
     maxReferences: 50,
     rates: { "480p": 70, "720p": 70, "1080p": 77, "4K": 31 },
     videoInRates: { "480p": 42, "720p": 42, "1080p": 46, "4K": 19 },
-    taskTypes: true,
-    skill: "seedance-2-5",
   }),
   ...seedance({
     id: "doubao-seedance-2-5-flash-261115",
     name: "Seedance 2.5 Flash",
     resolutions: ["480p", "720p"],
-    maxDuration: 30,
     maxReferences: 20,
     rates: { "480p": 46, "720p": 46 },
     videoInRates: { "480p": 28, "720p": 28 },
-    taskTypes: true,
-    skill: "seedance-2-5",
-  }),
-  ...seedance({
-    id: "doubao-seedance-2-0-260128",
-    name: "Seedance 2.0",
-    resolutions: ["480p", "720p", "1080p", "4K"],
-    maxDuration: 15,
-    maxReferences: 15,
-    rates: { "480p": 46, "720p": 46, "1080p": 51, "4K": 26 },
-    videoInRates: { "480p": 28, "720p": 28, "1080p": 31, "4K": 16 },
-    taskTypes: false,
-    skill: "seedance-2-0",
-  }),
-  ...seedance({
-    id: "doubao-seedance-2-0-fast-260128",
-    name: "Seedance 2.0 Fast",
-    resolutions: ["480p", "720p"],
-    maxDuration: 15,
-    maxReferences: 15,
-    rates: { "480p": 37, "720p": 37 },
-    videoInRates: { "480p": 22, "720p": 22 },
-    taskTypes: false,
-    skill: "seedance-2-0",
-  }),
-  ...seedance({
-    id: "doubao-seedance-2-0-mini-260615",
-    name: "Seedance 2.0 Mini",
-    resolutions: ["480p", "720p"],
-    maxDuration: 15,
-    maxReferences: 15,
-    rates: { "480p": 23, "720p": 23 },
-    videoInRates: { "480p": 14, "720p": 14 },
-    taskTypes: false,
-    skill: "seedance-2-0",
   }),
   {
     id: "doubao-seed-audio-1-5-261128",

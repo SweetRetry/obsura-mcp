@@ -11,7 +11,6 @@ import { sunoMusic } from "./suno-music"
 import { arkVideo } from "./video/ark"
 import { happywanVideo } from "./video/happywan"
 import { klingVideo } from "./video/kling"
-import { minimaxVideo } from "./video/minimax"
 
 const ADAPTERS: Record<ApiId, Adapter> = {
   "ark-audio": arkAudio,
@@ -24,7 +23,6 @@ const ADAPTERS: Record<ApiId, Adapter> = {
   "happywan-video": happywanVideo,
   "kling-video": klingVideo,
   midjourney,
-  "minimax-video": minimaxVideo,
   "suno-music": sunoMusic,
 }
 

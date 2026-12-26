@@ -1,21 +1,15 @@
 ---
 name: midjourney-9
-description: How to prompt Midjourney V9 and which parameters it takes or refuses. Use before running Midjourney V9, or to choose between it and Niji 8.
+description: How to prompt Midjourney V9 and which parameters it takes or refuses. Use before running Midjourney V9.
 ---
 
 # Midjourney V9 prompt guide
 
 Checked 2026-12-16 against the official Midjourney docs and on the live channel. Follow this guide over what you remember about Midjourney: parameters from older versions fail or misbehave on V9.
 
-## Which Midjourney model
-
-- **Niji 8** is for anime, manga and Eastern illustration, character art and simple multi-panel comic pages.
-- **Midjourney V9** is for everything else, including 3D anime and game CG, and for any image that needs long text in it, a long prompt or `--thinking`.
-- Each model sets its own version. A prompt with `--v`, `--version` or `--niji` is refused: pick the other model instead.
-
 ## Version
 
-- V9 is Midjourney's current version, released 2026-12-09. The server adds `--v 9` to every prompt.
+- V9 is Midjourney's current version, released 2026-12-09. The server adds `--v 9` to every prompt, so a prompt with `--v`, `--version` or `--niji` is refused.
 - V9 follows prompts more closely than earlier versions, renders longer text reliably and holds up to 4,096 characters of prompt. Midjourney shortens and rewords anything longer.
 
 ## How a prompt is built

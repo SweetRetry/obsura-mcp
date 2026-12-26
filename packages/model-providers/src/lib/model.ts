@@ -53,7 +53,6 @@ export type ApiId =
   | "happywan-video"
   | "kling-video"
   | "midjourney"
-  | "minimax-video"
   | "suno-music"
 
 export type Mode = "layers" | "edit" | "extend" | "final" | "upscale" | "svg" | "transparent"
@@ -62,7 +61,6 @@ export type Maker =
   | "openai"
   | "google"
   | "midjourney"
-  | "minimax"
   | "suno"
   | "bytedance"
   | "alibaba"
